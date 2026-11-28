@@ -1,0 +1,71 @@
+package com.db.huellitasdb.controller;
+
+import com.db.huellitasdb.dto.ActualizarSolicitudRequest;
+import com.db.huellitasdb.dto.CancelarSolicitudRequest;
+import com.db.huellitasdb.dto.CrearSolicitudRequest;
+import com.db.huellitasdb.dto.ResponderSolicitudRequest;
+import com.db.huellitasdb.exception.ResourceNotFoundException;
+import com.db.huellitasdb.model.SolicitudAdopcion;
+import com.db.huellitasdb.repository.SolicitudAdopcionRepository;
+import com.db.huellitasdb.service.AdopcionService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/solicitudes")
+public class SolicitudAdopcionController {
+    private final SolicitudAdopcionRepository repository;
+    private final AdopcionService service;
+
+    public SolicitudAdopcionController(SolicitudAdopcionRepository repository, AdopcionService service) {
+        this.repository = repository;
+        this.service = service;
+    }
+
+    @GetMapping
+    public List<SolicitudAdopcion> listar() {
+        return repository.findAll();
+    }
+
+    @GetMapping("/{id}")
+    public SolicitudAdopcion buscar(@PathVariable int id) {
+        SolicitudAdopcion solicitud = repository.findById(id);
+        if (solicitud == null) throw new ResourceNotFoundException("No existe la solicitud con id " + id);
+        return solicitud;
+    }
+
+    /** RF-08: historial de solicitudes de un adoptante. */
+    @GetMapping("/adoptante/{idAdoptante}")
+    public List<SolicitudAdopcion> porAdoptante(@PathVariable int idAdoptante) {
+        return repository.findByAdoptante(idAdoptante);
+    }
+
+    @PostMapping
+    public ResponseEntity<SolicitudAdopcion> crear(@RequestBody CrearSolicitudRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.crear(request));
+    }
+
+    @PutMapping("/{id}")
+    public SolicitudAdopcion actualizar(@PathVariable int id, @RequestBody ActualizarSolicitudRequest request) {
+        return service.actualizarMotivo(id, request.motivo());
+    }
+
+    @PatchMapping("/{id}/respuesta")
+    public SolicitudAdopcion responder(@PathVariable int id, @RequestBody ResponderSolicitudRequest request) {
+        return service.responder(id, request);
+    }
+
+    @PatchMapping("/{id}/cancelar")
+    public SolicitudAdopcion cancelar(@PathVariable int id, @RequestBody CancelarSolicitudRequest request) {
+        return service.cancelar(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminar(@PathVariable int id) {
+        service.eliminar(id);
+        return ResponseEntity.noContent().build();
+    }
+}
