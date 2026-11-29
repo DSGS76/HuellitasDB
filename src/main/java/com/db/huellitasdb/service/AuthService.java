@@ -17,6 +17,7 @@ import com.db.huellitasdb.security.UsuarioPrincipal;
 import com.db.huellitasdb.utils.Constants;
 import com.db.huellitasdb.utils.filters.JwtUtils;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -62,8 +63,18 @@ public class AuthService {
         if (request == null || esVacio(request.correo()) || esVacio(request.password())) {
             throw new BusinessRuleException("Debe indicar correo y contraseña");
         }
-        Authentication auth = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.correo().trim(), request.password()));
+        Authentication auth;
+        try {
+            auth = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.correo().trim(), request.password()));
+        } catch (DisabledException e) {
+            // Cuenta inactiva: se explica si espera aprobación o si el coordinador la desactivó.
+            UsuarioSistema cuenta = usuarioRepository.findByCorreo(request.correo().trim());
+            boolean pendiente = cuenta != null && !Boolean.TRUE.equals(cuenta.getAprobada());
+            throw new DisabledException(pendiente
+                    ? "Tu cuenta de veterinario aún no ha sido aprobada. Podrás ingresar cuando la coordinación del refugio la revise."
+                    : "Tu acceso está desactivado. Comunícate con la coordinación del refugio.", e);
+        }
         return respuesta((UsuarioPrincipal) auth.getPrincipal());
     }
 
@@ -88,7 +99,7 @@ public class AuthService {
         int idAdoptante = adoptanteRepository.save(adoptante);
 
         UsuarioSistema usuario = new UsuarioSistema(null, correo, passwordEncoder.encode(r.password()),
-                Constants.Roles.PREFIJO + Constants.Roles.ADOPTANTE, true, idAdoptante, null);
+                Constants.Roles.PREFIJO + Constants.Roles.ADOPTANTE, true, true, idAdoptante, null);
         usuario.setIdUsuario(usuarioRepository.save(usuario));
 
         return respuesta(new UsuarioPrincipal(usuario));
@@ -119,7 +130,7 @@ public class AuthService {
         int idVeterinario = veterinarioRepository.save(veterinario);
 
         usuarioRepository.save(new UsuarioSistema(null, correo, passwordEncoder.encode(r.password()),
-                Constants.Roles.PREFIJO + Constants.Roles.VETERINARIO, false, null, idVeterinario));
+                Constants.Roles.PREFIJO + Constants.Roles.VETERINARIO, false, false, null, idVeterinario));
 
         return new MensajeResponse("Recibimos tu solicitud. Podrás ingresar cuando la coordinación del refugio apruebe tu cuenta.");
     }

@@ -70,9 +70,9 @@ class SeguridadRolesTest {
 
     @BeforeEach
     void cuentas() {
-        tokenAdoptante = token(new UsuarioSistema(10, "laura@test.co", "x", "ROLE_ADOPTANTE", true, 1, null));
-        tokenVeterinario = token(new UsuarioSistema(11, "vet@test.co", "x", "ROLE_VETERINARIO", true, null, 1));
-        tokenCoordinador = token(new UsuarioSistema(12, "coord@test.co", "x", "ROLE_COORDINADOR", true, null, null));
+        tokenAdoptante = token(new UsuarioSistema(10, "laura@test.co", "x", "ROLE_ADOPTANTE", true, true, 1, null));
+        tokenVeterinario = token(new UsuarioSistema(11, "vet@test.co", "x", "ROLE_VETERINARIO", true, true, null, 1));
+        tokenCoordinador = token(new UsuarioSistema(12, "coord@test.co", "x", "ROLE_COORDINADOR", true, true, null, null));
     }
 
     /** Genera un token real y hace que el filtro encuentre la cuenta al validarlo. */

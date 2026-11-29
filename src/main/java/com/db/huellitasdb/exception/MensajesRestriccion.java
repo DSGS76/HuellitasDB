@@ -64,7 +64,8 @@ final class MensajesRestriccion {
             Map.entry("uq_usuario_sistema_correo", "Ya existe una cuenta con ese correo"),
             Map.entry("chk_usuario_sistema_correo", "El correo no tiene un formato válido (ejemplo: nombre@dominio.com)"),
             Map.entry("uq_usuario_sistema_adoptante", "Ese adoptante ya tiene una cuenta de acceso"),
-            Map.entry("uq_usuario_sistema_veterinario", "Ese veterinario ya tiene una cuenta de acceso")
+            Map.entry("uq_usuario_sistema_veterinario", "Ese veterinario ya tiene una cuenta de acceso"),
+            Map.entry("chk_usuario_sistema_aprobada_activa", "Una cuenta sin aprobar no puede estar activa: apruébala primero en Cuentas por aprobar")
     );
 
     /**
@@ -82,13 +83,13 @@ final class MensajesRestriccion {
             Map.entry("fk_vacuna_aplicada_vacuna", new String[]{
                     "No se puede eliminar la vacuna porque ya fue aplicada a algún animal", "La vacuna indicada no existe"}),
             Map.entry("fk_vacuna_aplicada_veterinario", new String[]{
-                    "No se puede eliminar el veterinario porque tiene vacunas registradas a su nombre", "El veterinario indicado no existe"}),
+                    "No se puede eliminar el veterinario porque tiene vacunas registradas a su nombre. Si ya no trabaja en el refugio, desactiva su acceso", "El veterinario indicado no existe"}),
             Map.entry("fk_tratamiento_animal", new String[]{
                     "No se puede eliminar el animal porque tiene tratamientos en su historial", "El animal indicado no existe"}),
             Map.entry("fk_tratamiento_veterinario", new String[]{
-                    "No se puede eliminar el veterinario porque tiene tratamientos registrados a su nombre", "El veterinario indicado no existe"}),
+                    "No se puede eliminar el veterinario porque tiene tratamientos registrados a su nombre. Si ya no trabaja en el refugio, desactiva su acceso", "El veterinario indicado no existe"}),
             Map.entry("fk_solicitud_adoptante", new String[]{
-                    "No se puede eliminar el adoptante porque tiene solicitudes de adopción", "El adoptante indicado no existe"}),
+                    "No se puede eliminar el adoptante porque tiene solicitudes de adopción. Si no debe seguir usando la aplicación, desactiva su acceso", "El adoptante indicado no existe"}),
             Map.entry("fk_solicitud_animal", new String[]{
                     "No se puede eliminar el animal porque tiene solicitudes de adopción", "El animal indicado no existe"}),
             Map.entry("fk_usuario_sistema_adoptante", new String[]{

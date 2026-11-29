@@ -79,11 +79,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.UNAUTHORIZED, "Correo o contraseña incorrectos", request);
     }
 
+    /** Cuenta inactiva. AuthService pone el mensaje: pendiente de aprobación o acceso desactivado. */
     @ExceptionHandler(DisabledException.class)
     public ResponseEntity<ApiError> disabled(DisabledException ex, HttpServletRequest request) {
-        return build(HttpStatus.UNAUTHORIZED,
-                "Tu cuenta todavía no está activa. Si te registraste como veterinario, espera a que la coordinación del refugio la apruebe.",
-                request);
+        String mensaje = ex.getCause() instanceof DisabledException ? ex.getMessage() : "Tu cuenta no está activa";
+        return build(HttpStatus.UNAUTHORIZED, mensaje, request);
     }
 
     @ExceptionHandler(AuthenticationException.class)
