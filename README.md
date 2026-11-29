@@ -1,4 +1,4 @@
-# HuellitasDB
+# 🐾HuellitasDB
 
 Sistema de información para un refugio de animales: registra los animales rescatados, su historial clínico (vacunas y tratamientos) y el proceso de adopción completo, desde la solicitud hasta la aprobación. Lo usan cuatro tipos de personas: **visitantes** que consultan el catálogo, **adoptantes** que solicitan una adopción, **veterinarios** que registran la atención clínica y la **coordinación del refugio**, que administra los datos y responde las solicitudes.
 
