@@ -24,6 +24,19 @@ interface Entidad {
   campos: (especies: Opcion[]) => Campo[];
   columnas: (especies: Map<number, string>) => Columna<Fila>[];
   buscar: (f: Fila) => string;
+  /** Para adoptantes y veterinarios: campo de la cuenta que apunta a la persona. */
+  cuenta?: "idAdoptante" | "idVeterinario";
+}
+
+/** Estado de la cuenta de acceso de una persona (GET /api/cuentas/accesos). */
+interface CuentaAcceso {
+  idUsuario: number;
+  correo: string;
+  rol: string;
+  activo: boolean;
+  aprobada: boolean;
+  idAdoptante: number | null;
+  idVeterinario: number | null;
 }
 
 const opciones = (valores: string[]): Opcion[] => valores.map((v) => ({ valor: v, etiqueta: v }));
@@ -83,6 +96,7 @@ const ENTIDADES: Entidad[] = [
     articulo: "el",
     recurso: "veterinarios",
     id: "idVeterinario",
+    cuenta: "idVeterinario",
     nombre: (f) => `${texto(f.nombres)} ${texto(f.apellidos)}`,
     buscar: (f) => `${texto(f.nombres)} ${texto(f.apellidos)} ${texto(f.tarjetaProfesional)} ${texto(f.documento)}`,
     campos: () => [
@@ -128,6 +142,7 @@ const ENTIDADES: Entidad[] = [
     articulo: "el",
     recurso: "adoptantes",
     id: "idAdoptante",
+    cuenta: "idAdoptante",
     nombre: (f) => `${texto(f.nombres)} ${texto(f.apellidos)}`,
     buscar: (f) => `${texto(f.nombres)} ${texto(f.apellidos)} ${texto(f.documento)} ${texto(f.ciudad)}`,
     campos: () => [
@@ -158,9 +173,17 @@ export async function vistaAdministracion(clave: string): Promise<Node> {
     return h("div", {});
   }
 
-  const [filas, especies] = await Promise.all([api<Fila[]>(entidad.recurso), api<Especie[]>("especies")]);
+  const [filas, especies, accesos] = await Promise.all([
+    api<Fila[]>(entidad.recurso),
+    api<Especie[]>("especies"),
+    entidad.cuenta ? api<CuentaAcceso[]>("cuentas/accesos") : Promise.resolve([] as CuentaAcceso[]),
+  ]);
   const opcionesEspecie = especies.map((e) => ({ valor: String(e.idEspecie), etiqueta: e.nombreEspecie }));
   const nombreEspecie = new Map(especies.map((e) => [e.idEspecie, e.nombreEspecie]));
+  const campoCuenta = entidad.cuenta;
+  // Cuenta de acceso de cada persona, indexada por el id del adoptante o veterinario
+  const cuentaDe = new Map<number, CuentaAcceso>();
+  if (campoCuenta) accesos.forEach((c) => c[campoCuenta] !== null && cuentaDe.set(Number(c[campoCuenta]), c));
 
   const pestanas = await pestanasAdministracion(clave);
 
@@ -168,14 +191,18 @@ export async function vistaAdministracion(clave: string): Promise<Node> {
   const resultados = h("div", {});
   const busqueda = h("input", { type: "search", class: "control", id: "buscar-admin", placeholder: `Buscar ${entidad.titulo.toLowerCase()}` });
 
+  const columnas = entidad.columnas(nombreEspecie);
+  if (campoCuenta) columnas.push({ titulo: "Acceso", valor: (f) => estadoAcceso(cuentaDe.get(Number(f[entidad.id]))) });
+
   const pintar = () => {
     const termino = busqueda.value.trim().toLowerCase();
     const visibles = filas.filter((f) => entidad.buscar(f).toLowerCase().includes(termino));
     resultados.replaceChildren(
       visibles.length === 0
         ? vacio(termino ? "Ningún resultado para esa búsqueda" : `Aún no hay ${entidad.titulo.toLowerCase()} ${genero(entidad, "registrad")}s`)
-        : tabla(entidad.columnas(nombreEspecie), visibles, (f) => [
+        : tabla(columnas, visibles, (f) => [
             h("button", { type: "button", class: "boton boton-secundario boton-compacto", onclick: () => abrirFormulario(entidad, opcionesEspecie, f) }, "Editar"),
+            botonAcceso(entidad, f, cuentaDe.get(Number(f[entidad.id])), zonaError),
             h("button", { type: "button", class: "boton boton-peligro-suave boton-compacto", onclick: () => eliminar(entidad, f, zonaError) }, "Eliminar"),
           ]),
     );
@@ -220,7 +247,9 @@ async function eliminar(entidad: Entidad, fila: Fila, zonaError: HTMLElement): P
   const nombre = entidad.nombre(fila);
   const ok = await confirmar(
     `¿Eliminar ${entidad.articulo} ${entidad.singular} ${nombre}?`,
-    "Si tiene historial asociado (vacunas, tratamientos, solicitudes o animales), la base de datos no permitirá eliminarlo.",
+    entidad.cuenta
+      ? "Si tiene cuenta de acceso, también se elimina. Si tiene historial (solicitudes, vacunas o tratamientos), la base de datos no permitirá eliminarlo: en ese caso desactiva su acceso."
+      : "Si tiene historial asociado (vacunas, tratamientos, solicitudes o animales), la base de datos no permitirá eliminarlo.",
     "Eliminar",
     true,
   );
@@ -263,4 +292,47 @@ export async function pestanasAdministracion(actual: string): Promise<HTMLElemen
     ),
   );
   return h("nav", { class: "pestanas", "aria-label": "Secciones de administración" }, enlaces);
+}
+
+/** Píldora con el estado de acceso de la persona a la aplicación web. */
+function estadoAcceso(cuenta: CuentaAcceso | undefined): Node {
+  if (!cuenta) return h("span", { class: "celda-sub" }, "Sin cuenta");
+  if (!cuenta.aprobada) return h("span", { class: "estado estado-alerta" }, "Por aprobar");
+  return cuenta.activo ? h("span", { class: "estado estado-ok" }, "Activo") : h("span", { class: "estado estado-neutro" }, "Desactivado");
+}
+
+/**
+ * Desactivar o reactivar el acceso (PATCH /api/cuentas/{id}/acceso). Es la opción
+ * para una persona con historial, que no se puede eliminar sin perderlo.
+ * Las cuentas por aprobar se gestionan en su propia pestaña.
+ */
+function botonAcceso(entidad: Entidad, fila: Fila, cuenta: CuentaAcceso | undefined, zonaError: HTMLElement): Node {
+  // Sin cuenta aprobada no hay acceso que cambiar: se devuelve un texto vacío.
+  if (!cuenta || !cuenta.aprobada) return document.createTextNode("");
+  const nombre = entidad.nombre(fila);
+  const desactivar = cuenta.activo;
+  const cambiar = async () => {
+    const ok = desactivar
+      ? await confirmar(
+          `¿Desactivar el acceso de ${nombre}?`,
+          "No podrá iniciar sesión en la aplicación. Sus datos e historial se conservan y puedes reactivar el acceso cuando quieras.",
+          "Desactivar acceso",
+          true,
+        )
+      : await confirmar(`¿Reactivar el acceso de ${nombre}?`, `Podrá volver a iniciar sesión con ${cuenta.correo}.`, "Reactivar acceso");
+    if (!ok) return;
+    zonaError.replaceChildren();
+    try {
+      await api(`cuentas/${cuenta.idUsuario}/acceso`, { metodo: "PATCH", cuerpo: { activo: !desactivar } });
+      aviso(desactivar ? `Acceso de ${nombre} desactivado` : `Acceso de ${nombre} reactivado`);
+      void mostrar();
+    } catch (error) {
+      zonaError.replaceChildren(alerta(error));
+    }
+  };
+  return h(
+    "button",
+    { type: "button", class: "boton boton-secundario boton-compacto", onclick: () => void cambiar() },
+    desactivar ? "Desactivar acceso" : "Reactivar acceso",
+  );
 }
