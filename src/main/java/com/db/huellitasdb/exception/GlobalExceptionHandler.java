@@ -39,29 +39,34 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Violación de una restricción de PostgreSQL. Se explica en español según el
-     * SQLSTATE y se conserva el nombre de la restricción (fk_, uq_, chk_) para
-     * poder ubicarla en el script SQL.
+     * Violación de una restricción de PostgreSQL (CHECK, UNIQUE, FOREIGN KEY, NOT NULL).
+     * MensajesRestriccion indica qué dato corregir según el nombre de la restricción;
+     * si no la reconoce, se usa un mensaje general según el SQLSTATE.
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> integrity(DataIntegrityViolationException ex, HttpServletRequest request) {
         Throwable causa = ex.getMostSpecificCause();
         String detalle = causa == null ? ex.getMessage() : causa.getMessage();
-        String estado = causa instanceof SQLException sql ? sql.getSQLState() : null;
-        Matcher m = NOMBRE_RESTRICCION.matcher(detalle == null ? "" : detalle);
-        String restriccion = m.find() ? " (" + m.group(1) + ")" : "";
-        String mensaje = switch (estado == null ? "" : estado) {
-            case "23503" -> "No se puede completar la operación porque el registro está relacionado con otros datos"
-                    + " o hace referencia a uno que no existe" + restriccion;
-            case "23505" -> "Ya existe un registro con ese valor y no se puede repetir" + restriccion;
-            case "23514" -> "Los datos no cumplen una regla de la base de datos" + restriccion;
-            case "23502" -> "Falta un dato obligatorio" + restriccion;
-            default -> "La operación incumple una restricción de la base de datos: " + detalle;
-        };
+        String estado = causa instanceof SQLException sql ? sql.getSQLState() : "";
+        boolean eliminacion = "DELETE".equalsIgnoreCase(request.getMethod());
+        String mensaje = MensajesRestriccion.para(detalle, eliminacion).orElseGet(() -> switch (estado) {
+            case "23503" -> eliminacion
+                    ? "No se puede eliminar porque hay otros registros que dependen de este"
+                    : "Uno de los datos hace referencia a un registro que no existe";
+            case "23505" -> "Ya existe un registro con esos datos y no se puede repetir";
+            case "23502" -> "Falta un dato obligatorio" + columna(detalle);
+            default -> "Los datos enviados no cumplen las reglas de la base de datos";
+        });
         return build(HttpStatus.CONFLICT, mensaje, request);
     }
 
-    private static final Pattern NOMBRE_RESTRICCION = Pattern.compile("(?:constraint|column) \"([^\"]+)\"");
+    /** Nombre de la columna en un error NOT NULL, con comillas "x" o «x» según el idioma del servidor. */
+    private static String columna(String detalle) {
+        Matcher m = COLUMNA.matcher(detalle == null ? "" : detalle);
+        return m.find() ? ": " + m.group(1).replace('_', ' ') : "";
+    }
+
+    private static final Pattern COLUMNA = Pattern.compile("(?:column|columna) [\"«]([a-z_]+)[\"»]");
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ApiError> badRequest(Exception ex, HttpServletRequest request) {
