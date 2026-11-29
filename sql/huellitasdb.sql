@@ -11,6 +11,11 @@
 --  rol (que fallan intencionalmente) se mantienen en un script aparte.
 -- =====================================================================
 
+-- El archivo está en UTF-8. Sin esta línea, psql en Windows lo lee con la
+-- codificación de la consola (WIN1252) y guarda mal las tildes ("HÃ¡mster"),
+-- incluidos los valores de los CHECK como 'Crítico' o 'En recuperación'.
+SET client_encoding = 'UTF8';
+
 -- Permite ejecutar el script varias veces sin errores
 DROP TABLE IF EXISTS usuario_sistema, solicitud_adopcion, tratamiento,
     vacuna_aplicada, vacuna, veterinario,
