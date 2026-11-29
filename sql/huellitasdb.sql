@@ -12,8 +12,9 @@
 -- =====================================================================
 
 -- Permite ejecutar el script varias veces sin errores
-DROP TABLE IF EXISTS solicitud_adopcion, tratamiento, vacuna_aplicada,
-    vacuna, veterinario, adoptante, animal, especie CASCADE;
+DROP TABLE IF EXISTS usuario_sistema, solicitud_adopcion, tratamiento,
+    vacuna_aplicada, vacuna, veterinario,
+    adoptante, animal, especie CASCADE;
 
 -- =====================================================================
 -- 1. TABLAS PADRE (no tienen claves foráneas)
@@ -46,6 +47,16 @@ CREATE TABLE veterinario (
                              tarjeta_profesional  VARCHAR(20)   NOT NULL UNIQUE,           -- RN-03
                              telefono             VARCHAR(15)   NOT NULL,
                              correo               VARCHAR(100)  NOT NULL UNIQUE
+);
+
+CREATE TABLE usuario (
+                             id_usuario      SERIAL       PRIMARY KEY,
+                             correo          VARCHAR(100) NOT NULL UNIQUE,
+                             password_hash   VARCHAR(255) NOT NULL,
+                             rol             VARCHAR(25)  NOT NULL
+                                 CHECK (rol IN ('ROLE_ADOPTANTE', 'ROLE_VETERINARIO', 'ROLE_COORDINADOR')),
+                             id_adoptante    INT UNIQUE REFERENCES adoptante(id_adoptante),
+                             id_veterinario  INT UNIQUE REFERENCES veterinario(id_veterinario)
 );
 
 -- =====================================================================
