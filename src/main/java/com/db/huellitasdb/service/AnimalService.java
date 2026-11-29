@@ -18,11 +18,13 @@ import java.util.Set;
  */
 @Service
 public class AnimalService {
+    /** Valores permitidos por el CHECK de estado_salud; se validan antes del UPDATE. */
     private static final Set<String> ESTADOS_SALUD = Set.of("Sano", "En tratamiento", "En recuperación", "Crítico");
 
     private final AnimalRepository animalRepository;
     private final TratamientoRepository tratamientoRepository;
 
+    /** Inyección por constructor: el servicio no crea repositorios por su cuenta. */
     public AnimalService(AnimalRepository animalRepository, TratamientoRepository tratamientoRepository) {
         this.animalRepository = animalRepository;
         this.tratamientoRepository = tratamientoRepository;

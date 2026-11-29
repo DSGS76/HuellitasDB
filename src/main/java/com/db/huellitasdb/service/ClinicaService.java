@@ -48,6 +48,10 @@ public class ClinicaService {
         return vacunaAplicadaRepository.findById(id);
     }
 
+    /**
+     * Actualiza una dosis existente. Primero comprueba que el registro exista y
+     * luego repite las validaciones de FK y especie antes de ejecutar el UPDATE.
+     */
     @Transactional
     public VacunaAplicada actualizarVacuna(int id, VacunaAplicada aplicacion) {
         if (vacunaAplicadaRepository.findById(id) == null) {
@@ -91,6 +95,10 @@ public class ClinicaService {
         return tratamientoRepository.findById(id);
     }
 
+    /**
+     * Valida RN-15 (animal, vacuna y veterinario existentes) y RN-16 (la vacuna
+     * pertenece a la especie del animal) antes de guardar una aplicación.
+     */
     private void validarAplicacion(VacunaAplicada aplicacion) {
         Animal animal = getAnimal(aplicacion.getIdAnimal());
         Vacuna vacuna = vacunaRepository.findById(aplicacion.getIdVacuna());
@@ -103,6 +111,7 @@ public class ClinicaService {
         }
     }
 
+    /** Recupera el animal o lanza 404; también rechaza un id nulo enviado por el cliente. */
     private Animal getAnimal(Integer id) {
         if (id == null) {
             throw new BusinessRuleException("Debe indicar el animal");
@@ -114,6 +123,7 @@ public class ClinicaService {
         return animal;
     }
 
+    /** Verifica que el veterinario exista antes de asociarlo a un registro clínico. */
     private void validarVeterinario(Integer id) {
         if (id == null || veterinarioRepository.findById(id) == null) {
             throw new ResourceNotFoundException("No existe el veterinario con id " + id);

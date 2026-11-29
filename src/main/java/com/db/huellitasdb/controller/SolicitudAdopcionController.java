@@ -8,6 +8,7 @@ import com.db.huellitasdb.exception.ResourceNotFoundException;
 import com.db.huellitasdb.model.SolicitudAdopcion;
 import com.db.huellitasdb.repository.SolicitudAdopcionRepository;
 import com.db.huellitasdb.service.AdopcionService;
+import com.db.huellitasdb.utils.Constants;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,9 +19,10 @@ import java.util.List;
  * Gestión del proceso de adopción (RF-07 a RF-10).
  * PUT solo edita el motivo. Aprobar, rechazar y cancelar tienen rutas PATCH
  * específicas para impedir que un cliente cambie estados sin pasar por las reglas.
+ * Las rutas se toman de Constants para mantenerlas centralizadas.
  */
 @RestController
-@RequestMapping("/api/solicitudes")
+@RequestMapping(Constants.SolicitudAdopcion.BASE)
 public class SolicitudAdopcionController {
     private final SolicitudAdopcionRepository repository;
     private final AdopcionService service;
@@ -35,7 +37,7 @@ public class SolicitudAdopcionController {
         return repository.findAll();
     }
 
-    @GetMapping("/{id}")
+    @GetMapping(Constants.SolicitudAdopcion.BY_ID)
     public SolicitudAdopcion buscar(@PathVariable int id) {
         SolicitudAdopcion solicitud = repository.findById(id);
         if (solicitud == null) throw new ResourceNotFoundException("No existe la solicitud con id " + id);
@@ -43,7 +45,7 @@ public class SolicitudAdopcionController {
     }
 
     /** RF-08: historial de solicitudes de un adoptante. */
-    @GetMapping("/adoptante/{idAdoptante}")
+    @GetMapping(Constants.SolicitudAdopcion.POR_ADOPTANTE)
     public List<SolicitudAdopcion> porAdoptante(@PathVariable int idAdoptante) {
         return repository.findByAdoptante(idAdoptante);
     }
@@ -53,22 +55,22 @@ public class SolicitudAdopcionController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.crear(request));
     }
 
-    @PutMapping("/{id}")
+    @PutMapping(Constants.SolicitudAdopcion.BY_ID)
     public SolicitudAdopcion actualizar(@PathVariable int id, @RequestBody ActualizarSolicitudRequest request) {
         return service.actualizarMotivo(id, request.motivo());
     }
 
-    @PatchMapping("/{id}/respuesta")
+    @PatchMapping(Constants.SolicitudAdopcion.RESPUESTA)
     public SolicitudAdopcion responder(@PathVariable int id, @RequestBody ResponderSolicitudRequest request) {
         return service.responder(id, request);
     }
 
-    @PatchMapping("/{id}/cancelar")
+    @PatchMapping(Constants.SolicitudAdopcion.CANCELAR)
     public SolicitudAdopcion cancelar(@PathVariable int id, @RequestBody CancelarSolicitudRequest request) {
         return service.cancelar(id, request);
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping(Constants.SolicitudAdopcion.BY_ID)
     public ResponseEntity<Void> eliminar(@PathVariable int id) {
         service.eliminar(id);
         return ResponseEntity.noContent().build();

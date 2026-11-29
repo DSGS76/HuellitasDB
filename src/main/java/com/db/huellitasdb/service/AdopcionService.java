@@ -68,6 +68,7 @@ public class AdopcionService {
         return solicitudRepository.findById(id);
     }
 
+    /** Edita el motivo solo mientras la solicitud siga Pendiente. */
     @Transactional
     public SolicitudAdopcion actualizarMotivo(int id, String motivo) {
         SolicitudAdopcion solicitud = getSolicitud(id, false);
@@ -116,6 +117,10 @@ public class AdopcionService {
         return solicitudRepository.findById(id);
     }
 
+    /**
+     * Elimina una solicitud y, si estaba Pendiente, libera el animal cuando ya
+     * no quedan otras solicitudes pendientes sobre él.
+     */
     @Transactional
     public void eliminar(int id) {
         SolicitudAdopcion solicitud = getSolicitud(id, true);
@@ -125,6 +130,10 @@ public class AdopcionService {
         }
     }
 
+    /**
+     * Recupera la solicitud y falla con 404 si no existe.
+     * bloquear=true usa FOR UPDATE para impedir respuestas o cancelaciones simultáneas.
+     */
     private SolicitudAdopcion getSolicitud(int id, boolean bloquear) {
         SolicitudAdopcion solicitud = bloquear ? solicitudRepository.findByIdForUpdate(id)
                 : solicitudRepository.findById(id);
@@ -134,12 +143,17 @@ public class AdopcionService {
         return solicitud;
     }
 
+    /** Solo las solicitudes Pendiente pueden editarse, responderse o cancelarse. */
     private void validarPendiente(SolicitudAdopcion solicitud) {
         if (!"Pendiente".equals(solicitud.getEstado())) {
             throw new BusinessRuleException("Solo se puede modificar una solicitud Pendiente");
         }
     }
 
+    /**
+     * Devuelve el animal a Disponible solo si ya no existe otra solicitud pendiente.
+     * Evita liberar un animal que sigue en proceso con otro adoptante.
+     */
     private void liberarAnimalSiNoHayPendientes(int idAnimal, int idSolicitud) {
         if (solicitudRepository.countOtrasPendientes(idAnimal, idSolicitud) == 0) {
             animalRepository.updateEstadoAdopcion(idAnimal, "Disponible");

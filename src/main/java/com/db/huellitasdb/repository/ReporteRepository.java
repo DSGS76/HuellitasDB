@@ -1,11 +1,15 @@
 package com.db.huellitasdb.repository;
 
 import com.db.huellitasdb.dto.AdopcionMensual;
+import com.db.huellitasdb.dto.AdoptanteMultiplesSolicitudes;
+import com.db.huellitasdb.dto.AnimalSinAdoptar;
+import com.db.huellitasdb.dto.PorcentajeEstadoSolicitud;
 import com.db.huellitasdb.dto.ProximaDosis;
 import com.db.huellitasdb.dto.ReporteEspecie;
 import com.db.huellitasdb.dto.TiempoPromedioAdopcion;
 import com.db.huellitasdb.dto.TratamientoActivo;
 import com.db.huellitasdb.dto.VacunaSinAplicar;
+import com.db.huellitasdb.dto.VacunasPorVeterinario;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -77,6 +81,7 @@ public class ReporteRepository {
                 rs.getInt("anio"), rs.getInt("mes"), rs.getString("especie"), rs.getLong("total_adopciones")));
     }
 
+    /** RF-18: promedio de días entre ingreso y respuesta aprobada, agrupado por especie. */
     public List<TiempoPromedioAdopcion> getTiempoPromedioAdopcion() {
         String sql = """
                 SELECT e.nombre_especie AS especie, COUNT(s.id_solicitud) AS total_adopciones,
@@ -104,6 +109,7 @@ public class ReporteRepository {
                 rs.getString("enfermedad_previene"), rs.getString("especie")));
     }
 
+    /** P9: tratamientos abiertos con su diagnóstico y el veterinario responsable. */
     public List<TratamientoActivo> getTratamientosActivos() {
         String sql = """
                 SELECT a.id_animal, a.nombre AS animal, t.diagnostico, t.medicamento,
@@ -117,5 +123,89 @@ public class ReporteRepository {
                 rs.getInt("id_animal"), rs.getString("animal"), rs.getString("diagnostico"),
                 rs.getString("medicamento"), rs.getString("veterinario"),
                 rs.getObject("fecha_inicio", LocalDate.class)));
+    }
+
+    /**
+     * P4: ¿cuántas vacunas aplicó cada veterinario en el último semestre?
+     * El LEFT JOIN conserva a los veterinarios sin aplicaciones (total 0) y el
+     * filtro de fecha se coloca en la condición del JOIN, no en el WHERE, para
+     * no convertir el LEFT JOIN en un INNER JOIN.
+     */
+    public List<VacunasPorVeterinario> getVacunasPorVeterinario() {
+        String sql = """
+                SELECT vt.id_veterinario,
+                       vt.nombres || ' ' || vt.apellidos AS veterinario,
+                       COUNT(va.id_aplicacion) AS total_vacunas
+                FROM veterinario vt
+                LEFT JOIN vacuna_aplicada va
+                       ON va.id_veterinario = vt.id_veterinario
+                      AND va.fecha_aplicacion >= CURRENT_DATE - INTERVAL '6 months'
+                GROUP BY vt.id_veterinario, vt.nombres, vt.apellidos
+                ORDER BY total_vacunas DESC, veterinario
+                """;
+        return jdbcTemplate.query(sql, (rs, rowNum) -> new VacunasPorVeterinario(
+                rs.getInt("id_veterinario"), rs.getString("veterinario"), rs.getLong("total_vacunas")));
+    }
+
+    /**
+     * P5: ¿qué porcentaje de las solicitudes terminó en cada estado?
+     * SUM(COUNT(*)) OVER () obtiene el total general sin una segunda consulta,
+     * de modo que el porcentaje se calcula en la misma pasada del GROUP BY.
+     */
+    public List<PorcentajeEstadoSolicitud> getPorcentajeEstadosSolicitud() {
+        String sql = """
+                SELECT estado,
+                       COUNT(*) AS total,
+                       ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (), 1) AS porcentaje
+                FROM solicitud_adopcion
+                GROUP BY estado
+                ORDER BY total DESC, estado
+                """;
+        return jdbcTemplate.query(sql, (rs, rowNum) -> new PorcentajeEstadoSolicitud(
+                rs.getString("estado"), rs.getLong("total"), rs.getBigDecimal("porcentaje")));
+    }
+
+    /**
+     * P6: ¿qué adoptantes han presentado más de una solicitud y cuántas fueron aprobadas?
+     * HAVING COUNT(*) > 1 filtra después de agrupar; FILTER cuenta solo las
+     * aprobadas sin necesidad de una subconsulta adicional.
+     */
+    public List<AdoptanteMultiplesSolicitudes> getAdoptantesMultiplesSolicitudes() {
+        String sql = """
+                SELECT ad.id_adoptante, ad.documento,
+                       ad.nombres || ' ' || ad.apellidos AS adoptante,
+                       COUNT(s.id_solicitud) AS total_solicitudes,
+                       COUNT(s.id_solicitud) FILTER (WHERE s.estado = 'Aprobada') AS aprobadas
+                FROM adoptante ad
+                JOIN solicitud_adopcion s ON s.id_adoptante = ad.id_adoptante
+                GROUP BY ad.id_adoptante, ad.documento, ad.nombres, ad.apellidos
+                HAVING COUNT(s.id_solicitud) > 1
+                ORDER BY total_solicitudes DESC, adoptante
+                """;
+        return jdbcTemplate.query(sql, (rs, rowNum) -> new AdoptanteMultiplesSolicitudes(
+                rs.getInt("id_adoptante"), rs.getString("documento"), rs.getString("adoptante"),
+                rs.getLong("total_solicitudes"), rs.getLong("aprobadas")));
+    }
+
+    /**
+     * P10: ¿qué animales llevan más de 180 días en el refugio sin ser adoptados?
+     * Se excluyen los ya adoptados y se ordena por antigüedad para priorizar
+     * su promoción o revisión por parte del refugio.
+     */
+    public List<AnimalSinAdoptar> getAnimalesMasDe180Dias() {
+        String sql = """
+                SELECT a.id_animal, a.nombre AS animal, e.nombre_especie AS especie,
+                       a.fecha_ingreso, (CURRENT_DATE - a.fecha_ingreso) AS dias_en_refugio,
+                       a.estado_adopcion
+                FROM animal a
+                JOIN especie e ON e.id_especie = a.id_especie
+                WHERE a.estado_adopcion <> 'Adoptado'
+                  AND (CURRENT_DATE - a.fecha_ingreso) > 180
+                ORDER BY dias_en_refugio DESC, a.nombre
+                """;
+        return jdbcTemplate.query(sql, (rs, rowNum) -> new AnimalSinAdoptar(
+                rs.getInt("id_animal"), rs.getString("animal"), rs.getString("especie"),
+                rs.getObject("fecha_ingreso", LocalDate.class), rs.getInt("dias_en_refugio"),
+                rs.getString("estado_adopcion")));
     }
 }
