@@ -49,14 +49,40 @@ CREATE TABLE veterinario (
                              correo               VARCHAR(100)  NOT NULL UNIQUE
 );
 
-CREATE TABLE usuario (
-                             id_usuario      SERIAL       PRIMARY KEY,
-                             correo          VARCHAR(100) NOT NULL UNIQUE,
-                             password_hash   VARCHAR(255) NOT NULL,
-                             rol             VARCHAR(25)  NOT NULL
-                                 CHECK (rol IN ('ROLE_ADOPTANTE', 'ROLE_VETERINARIO', 'ROLE_COORDINADOR')),
-                             id_adoptante    INT UNIQUE REFERENCES adoptante(id_adoptante),
-                             id_veterinario  INT UNIQUE REFERENCES veterinario(id_veterinario)
+-- Credenciales de la aplicación web (Spring Security + JWT).
+-- La contraseña se guarda cifrada con BCrypt, nunca en texto plano (RNF-04).
+-- Un adoptante o un veterinario tienen como máximo una cuenta (UNIQUE), y el
+-- CHECK de perfil obliga a que el rol coincida con la entidad vinculada.
+CREATE TABLE usuario_sistema (
+                             id_usuario      SERIAL        CONSTRAINT pk_usuario_sistema PRIMARY KEY,
+                             correo          VARCHAR(100)  NOT NULL
+                                 CONSTRAINT uq_usuario_sistema_correo UNIQUE
+                                 CONSTRAINT chk_usuario_sistema_correo
+                                     CHECK (correo ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
+                             password_hash   VARCHAR(255)  NOT NULL
+                                 CONSTRAINT chk_usuario_sistema_password_no_vacio
+                                     CHECK (btrim(password_hash) <> ''),
+                             rol             VARCHAR(25)   NOT NULL
+                                 CONSTRAINT chk_usuario_sistema_rol
+                                     CHECK (rol IN ('ROLE_ADOPTANTE', 'ROLE_VETERINARIO',
+                                                    'ROLE_COORDINADOR', 'ROLE_REPORTES')),
+                             activo          BOOLEAN       NOT NULL DEFAULT TRUE,
+                             id_adoptante    INT
+                                 CONSTRAINT uq_usuario_sistema_adoptante UNIQUE
+                                 CONSTRAINT fk_usuario_sistema_adoptante
+                                     REFERENCES adoptante (id_adoptante)
+                                     ON DELETE RESTRICT ON UPDATE CASCADE,
+                             id_veterinario  INT
+                                 CONSTRAINT uq_usuario_sistema_veterinario UNIQUE
+                                 CONSTRAINT fk_usuario_sistema_veterinario
+                                     REFERENCES veterinario (id_veterinario)
+                                     ON DELETE RESTRICT ON UPDATE CASCADE,
+                             CONSTRAINT chk_usuario_sistema_perfil_rol CHECK (
+                                 (rol = 'ROLE_ADOPTANTE'   AND id_adoptante IS NOT NULL AND id_veterinario IS NULL) OR
+                                 (rol = 'ROLE_VETERINARIO' AND id_veterinario IS NOT NULL AND id_adoptante IS NULL) OR
+                                 (rol IN ('ROLE_COORDINADOR', 'ROLE_REPORTES')
+                                      AND id_adoptante IS NULL AND id_veterinario IS NULL)
+                             )
 );
 
 -- =====================================================================
@@ -229,6 +255,18 @@ INSERT INTO solicitud_adopcion (id_adoptante, id_animal, fecha_solicitud, motivo
                                                                           (4, 2, '2026-03-01', 'Busco una mascota tranquila.',                  'Cancelada', '2026-03-05', 'El adoptante canceló por viaje.'),
                                                                           (5, 3, '2026-04-10', 'Me gustan los perros grandes.',                 'Rechazada', '2026-04-18', 'Vivienda sin espacio suficiente.');
 
+-- Cuentas de prueba de la aplicación web. Todas usan la contraseña de prueba
+-- Huellitas2026*  (hash BCrypt generado con BCryptPasswordEncoder, costo 10).
+-- Cámbienla antes de cualquier despliegue real.
+INSERT INTO usuario_sistema (correo, password_hash, rol, id_adoptante, id_veterinario) VALUES
+    ('coordinador@huellitas.co',  '$2a$10$OFgFl.06MxJBYBtvlwA2O.ZU8.u9aWAIwMy4LwvWsHtVKY83MM6x2', 'ROLE_COORDINADOR', NULL, NULL),
+    ('reportes@huellitas.co',     '$2a$10$OFgFl.06MxJBYBtvlwA2O.ZU8.u9aWAIwMy4LwvWsHtVKY83MM6x2', 'ROLE_REPORTES',    NULL, NULL),
+    ('mf.ruiz@huellitas.co',      '$2a$10$OFgFl.06MxJBYBtvlwA2O.ZU8.u9aWAIwMy4LwvWsHtVKY83MM6x2', 'ROLE_VETERINARIO', NULL, 1),
+    ('j.salazar@huellitas.co',    '$2a$10$OFgFl.06MxJBYBtvlwA2O.ZU8.u9aWAIwMy4LwvWsHtVKY83MM6x2', 'ROLE_VETERINARIO', NULL, 2),
+    ('laura.martinez@gmail.com',  '$2a$10$OFgFl.06MxJBYBtvlwA2O.ZU8.u9aWAIwMy4LwvWsHtVKY83MM6x2', 'ROLE_ADOPTANTE',   1,    NULL),
+    ('andres.perez@gmail.com',    '$2a$10$OFgFl.06MxJBYBtvlwA2O.ZU8.u9aWAIwMy4LwvWsHtVKY83MM6x2', 'ROLE_ADOPTANTE',   2,    NULL),
+    ('felipe.moreno@gmail.com',   '$2a$10$OFgFl.06MxJBYBtvlwA2O.ZU8.u9aWAIwMy4LwvWsHtVKY83MM6x2', 'ROLE_ADOPTANTE',   6,    NULL);
+
 -- =====================================================================
 -- 5. RESTRICCIONES CON NOMBRE (diccionario de datos)
 -- =====================================================================
@@ -369,7 +407,7 @@ ALTER TABLE solicitud_adopcion ADD CONSTRAINT fk_solicitud_animal
 -- VISTA: v_historial_vacunacion
 -- Propósito: consolidar el esquema de vacunación completo por animal.
 -- Lógica: combina vacuna_aplicada con animal, especie, vacuna y veterinario.
--- Usada en GET /api/animales/{id}/vacunas y en la ficha clínica.
+-- Usada en GET /api/animales/{id}/ficha (historial de vacunas de la ficha).
 CREATE OR REPLACE VIEW v_historial_vacunacion AS
 SELECT a.id_animal,
        a.nombre                              AS animal,
@@ -418,7 +456,8 @@ WHERE  estado_adopcion = 'Disponible'
 -- VISTA: v_adoptantes_publico
 -- Propósito: ocultar datos personales sensibles (documento, teléfono, correo, dirección).
 -- Lógica: proyecta solo identificador, primer nombre, ciudad y tipo de vivienda.
--- Usada en GET /api/adoptantes/publico.
+-- Vista de seguridad para el usuario de BD huellitas_reportes (rol_lectura):
+-- puede consultarla sin tener permiso sobre la tabla adoptante. No la usa la API.
 CREATE OR REPLACE VIEW v_adoptantes_publico AS
 SELECT id_adoptante,
        nombres,
@@ -433,7 +472,7 @@ FROM   adoptante;
 
 -- SUBCONSULTA 1 (WHERE escalar anidado): Animales mayores al promedio de edad de los gatos.
 -- Lógica: calcula la edad aproximada en años y la compara contra el AVG de la especie 'Gato'.
--- Usada en GET /api/reportes/animales-mayores-promedio-gato.
+-- Consulta de verificación del taller (no expuesta en la API).
 SELECT a.nombre,
        e.nombre_especie,
        ROUND((CURRENT_DATE - a.fecha_nacimiento_aprox) / 365.25, 1) AS edad_anios
@@ -452,7 +491,8 @@ ORDER  BY edad_anios DESC;
 
 -- SUBCONSULTA 2 (WHERE con IN anidado): Adoptantes que han solicitado adopción de perros.
 -- Lógica: filtra adoptantes cuyo id figura en solicitudes asociadas a animales de especie 'Perro'.
--- Usada en GET /api/reportes/adoptantes-perros.
+-- Usada en GET /api/adoptantes/por-especie-solicitada?especie=Perro
+-- (la API recibe la especie como parámetro).
 SELECT documento, nombres, apellidos, ciudad
 FROM   adoptante
 WHERE  id_adoptante IN (
@@ -623,22 +663,24 @@ GRANT rol_lectura TO huellitas_reportes;
 
 -- ---------------------------------------------------------------------
 -- 2. Usuario de operación (app): backend Spring Boot (JdbcTemplate).
---    Permite operar catálogo, adopciones y módulo clínico bajo un solo
---    DataSource, manteniendo bloqueado DELETE en todas las tablas (RN-19).
+--    La API se conecta SIEMPRE con este usuario (un solo DataSource) y
+--    la separación por actor (adoptante, veterinario, coordinador,
+--    reportes) la hace Spring Security con los roles del token JWT.
+--
+--    Necesita SELECT, INSERT, UPDATE y DELETE en las tablas del dominio
+--    porque la API expone el CRUD completo (requerimiento R2). Esto NO
+--    rompe RN-19: lo que impide borrar un animal (o una especie, vacuna,
+--    veterinario o adoptante) con historial es el ON DELETE RESTRICT de
+--    las llaves foráneas, no la falta del privilegio DELETE.
 -- ---------------------------------------------------------------------
-GRANT SELECT ON especie, animal, veterinario, vacuna,
-    vacuna_aplicada, tratamiento,
-    adoptante, solicitud_adopcion        TO huellitas_app;
+GRANT SELECT, INSERT, UPDATE, DELETE
+    ON especie, animal, veterinario, vacuna,
+       vacuna_aplicada, tratamiento,
+       adoptante, solicitud_adopcion        TO huellitas_app;
 
-GRANT INSERT ON especie, animal, veterinario, vacuna,
-                vacuna_aplicada, tratamiento,
-                adoptante, solicitud_adopcion        TO huellitas_app;
-
--- Solo las columnas modificables por los endpoints PUT/PATCH de la API
-GRANT UPDATE (estado_adopcion, estado_salud, descripcion, url_foto) ON animal TO huellitas_app;
-GRANT UPDATE (estado, fecha_respuesta, observacion)                 ON solicitud_adopcion TO huellitas_app;
-GRANT UPDATE (telefono, correo, direccion, ciudad, tipo_vivienda)   ON adoptante TO huellitas_app;
-GRANT UPDATE (fecha_fin)                                            ON tratamiento TO huellitas_app;
+-- Credenciales: la app consulta, registra y actualiza cuentas, pero no
+-- las borra (una cuenta se desactiva con activo = FALSE).
+GRANT SELECT, INSERT, UPDATE ON usuario_sistema TO huellitas_app;
 
 -- Necesario para INSERT ... RETURNING id o KeyHolder en JdbcTemplate
 GRANT USAGE ON SEQUENCE especie_id_especie_seq,
@@ -648,7 +690,8 @@ GRANT USAGE ON SEQUENCE especie_id_especie_seq,
                         vacuna_aplicada_id_aplicacion_seq,
                         tratamiento_id_tratamiento_seq,
                         adoptante_id_adoptante_seq,
-                        solicitud_adopcion_id_solicitud_seq  TO huellitas_app;
+                        solicitud_adopcion_id_solicitud_seq,
+                        usuario_sistema_id_usuario_seq      TO huellitas_app;
 
 GRANT SELECT ON v_historial_vacunacion,
     v_animales_disponibles,
@@ -676,8 +719,8 @@ GRANT SELECT ON v_reporte_especie,
     v_animales_disponibles,
     v_adoptantes_publico                  TO rol_lectura;
 
--- 5. Revocación explícita de acceso público sobre adoptante
-REVOKE ALL ON adoptante FROM PUBLIC;
+-- 5. Revocación explícita de acceso público sobre datos personales y credenciales
+REVOKE ALL ON adoptante, usuario_sistema FROM PUBLIC;
 
 -- ---------------------------------------------------------------------
 -- 6. Consultas de verificación de permisos y herencia de roles
