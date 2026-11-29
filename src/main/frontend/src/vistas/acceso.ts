@@ -49,6 +49,7 @@ export async function vistaIngresar(): Promise<Node> {
       h("p", { class: "encabezado-detalle" }, "Usa el correo y la contraseña de tu cuenta."),
       form,
       h("p", { class: "nota" }, "¿Quieres adoptar y aún no tienes cuenta? ", enlace("Crea una cuenta", "/registro")),
+      h("p", { class: "nota" }, "¿Eres veterinario del refugio? ", enlace("Solicita tu cuenta", "/registro-veterinario")),
     ),
     destacado ?? "",
   );
@@ -134,6 +135,62 @@ export function vistaRegistro(): Node {
       h("p", { class: "encabezado-detalle" }, "Con tu cuenta puedes solicitar la adopción de un animal y seguir el estado de tus solicitudes."),
       form,
       h("p", { class: "nota" }, "¿Ya tienes cuenta? ", enlace("Ingresa", "/ingresar")),
+      h("p", { class: "nota" }, "¿Eres veterinario del refugio? ", enlace("Solicita tu cuenta de veterinario", "/registro-veterinario")),
     ),
   );
+}
+
+/**
+ * Solicitud de cuenta de veterinario (POST /api/auth/registro-veterinario).
+ * La cuenta queda inactiva: al enviar se muestra una confirmación en lugar de
+ * iniciar sesión, porque el coordinador debe aprobarla primero.
+ */
+export function vistaRegistroVeterinario(): Node {
+  const panel = h("div", { class: "panel registro-panel" });
+
+  const form = formulario(
+    [
+      { nombre: "nombres", etiqueta: "Nombres", requerido: true, autocompletar: "given-name" },
+      { nombre: "apellidos", etiqueta: "Apellidos", requerido: true, autocompletar: "family-name" },
+      { nombre: "documento", etiqueta: "Número de documento", requerido: true, mono: true },
+      {
+        nombre: "tarjetaProfesional",
+        etiqueta: "Tarjeta profesional",
+        requerido: true,
+        mono: true,
+        ayuda: "La coordinación la verifica antes de aprobar tu cuenta. Ejemplo: TP-10234",
+      },
+      { nombre: "telefono", etiqueta: "Teléfono", tipo: "tel", requerido: true, mono: true, ayuda: "Solo números, de 7 a 15 dígitos.", autocompletar: "tel", patron: PATRON_TELEFONO, mensajeInvalido: "El teléfono debe tener solo números, entre 7 y 15 dígitos" },
+      { nombre: "correo", etiqueta: "Correo", tipo: "email", requerido: true, autocompletar: "email", patron: PATRON_CORREO, mensajeInvalido: CORREO_INVALIDO },
+      { nombre: "password", etiqueta: "Contraseña", tipo: "password", requerido: true, ayuda: "Mínimo 8 caracteres.", patron: PATRON_CLAVE, mensajeInvalido: "La contraseña debe tener al menos 8 caracteres", autocompletar: "new-password", ancho: "completo" },
+    ],
+    {},
+    {
+      textoEnviar: "Enviar solicitud",
+      textoEnviando: "Enviando…",
+      principal: true,
+      alEnviar: async (datos) => {
+        const r = await api<{ mensaje: string }>("auth/registro-veterinario", { metodo: "POST", cuerpo: datos });
+        panel.replaceChildren(
+          h("h1", { tabindex: "-1" }, "Solicitud enviada"),
+          h("p", { class: "encabezado-detalle" }, r.mensaje),
+          h("p", { class: "nota" }, "Cuando tu cuenta esté aprobada podrás ingresar con el correo ", h("strong", {}, String(datos.correo)), " y la contraseña que elegiste."),
+          h("div", { class: "acciones acciones-inicio" }, enlace("Volver al catálogo", "/", "boton boton-secundario")),
+        );
+        panel.querySelector<HTMLElement>("h1")?.focus();
+      },
+    },
+  );
+
+  panel.append(
+    h("h1", { tabindex: "-1" }, "Solicitar cuenta de veterinario"),
+    h(
+      "p",
+      { class: "encabezado-detalle" },
+      "Con esta cuenta registrarás vacunas, tratamientos y el estado de salud de los animales. La coordinación del refugio revisa cada solicitud antes de activarla.",
+    ),
+    form,
+    h("p", { class: "nota" }, "¿Quieres adoptar? ", enlace("Crea una cuenta de adoptante", "/registro")),
+  );
+  return h("section", { class: "vista vista-registro" }, panel);
 }

@@ -8,7 +8,8 @@ import { iniciar, ir, registrar } from "./enrutador.js";
 import { h, icono } from "./ui.js";
 import { vistaCatalogo } from "./vistas/catalogo.js";
 import { vistaFicha } from "./vistas/ficha.js";
-import { vistaIngresar, vistaRegistro } from "./vistas/acceso.js";
+import { vistaIngresar, vistaRegistro, vistaRegistroVeterinario } from "./vistas/acceso.js";
+import { vistaCuentas } from "./vistas/cuentas.js";
 import { vistaMiPerfil, vistaMisSolicitudes } from "./vistas/adoptante.js";
 import { vistaSolicitudes } from "./vistas/solicitudes.js";
 import { vistaAdministracion } from "./vistas/administracion.js";
@@ -69,7 +70,7 @@ function pintarBarra() {
         : h("div", { class: "cuenta" }, h("a", { href: "#/ingresar", class: "boton boton-barra" }, "Ingresar"), h("a", { href: "#/registro", class: "boton boton-accion boton-compacto" }, "Crear cuenta"));
     barra.replaceChildren(h("div", { class: "barra-interior" }, h("a", { href: "#/", class: "marca", "aria-label": "HuellitasDB, ir al catálogo" }, icono("huella"), h("span", {}, "Huellitas", h("b", {}, "DB"))), h("nav", { class: "modulos", "aria-label": "Módulos" }, enlaces), cuenta));
 }
-registrar({ patron: /^\/$/, titulo: "Catálogo", vista: vistaCatalogo }, { patron: /^\/animal\/(\d+)$/, titulo: "Ficha del animal", vista: ([id]) => vistaFicha(Number(id)) }, { patron: /^\/ingresar$/, titulo: "Ingresar", vista: vistaIngresar }, { patron: /^\/registro$/, titulo: "Crear cuenta", vista: vistaRegistro }, { patron: /^\/mis-solicitudes$/, titulo: "Mis solicitudes", roles: ["ROLE_ADOPTANTE"], vista: vistaMisSolicitudes }, { patron: /^\/mi-perfil$/, titulo: "Mi perfil", roles: ["ROLE_ADOPTANTE"], vista: vistaMiPerfil }, { patron: /^\/solicitudes$/, titulo: "Solicitudes de adopción", roles: ["ROLE_COORDINADOR"], vista: vistaSolicitudes }, { patron: /^\/admin\/([a-z]+)$/, titulo: "Administración", roles: ["ROLE_COORDINADOR"], vista: ([entidad]) => vistaAdministracion(entidad) }, { patron: /^\/clinica$/, titulo: "Módulo clínico", roles: ["ROLE_VETERINARIO"], vista: vistaClinica }, { patron: /^\/reportes$/, titulo: "Reportes", roles: ["ROLE_COORDINADOR", "ROLE_VETERINARIO", "ROLE_REPORTES"], vista: vistaReportes });
+registrar({ patron: /^\/$/, titulo: "Catálogo", vista: vistaCatalogo }, { patron: /^\/animal\/(\d+)$/, titulo: "Ficha del animal", vista: ([id]) => vistaFicha(Number(id)) }, { patron: /^\/ingresar$/, titulo: "Ingresar", vista: vistaIngresar }, { patron: /^\/registro$/, titulo: "Crear cuenta", vista: vistaRegistro }, { patron: /^\/registro-veterinario$/, titulo: "Cuenta de veterinario", vista: vistaRegistroVeterinario }, { patron: /^\/mis-solicitudes$/, titulo: "Mis solicitudes", roles: ["ROLE_ADOPTANTE"], vista: vistaMisSolicitudes }, { patron: /^\/mi-perfil$/, titulo: "Mi perfil", roles: ["ROLE_ADOPTANTE"], vista: vistaMiPerfil }, { patron: /^\/solicitudes$/, titulo: "Solicitudes de adopción", roles: ["ROLE_COORDINADOR"], vista: vistaSolicitudes }, { patron: /^\/admin\/([a-z]+)$/, titulo: "Administración", roles: ["ROLE_COORDINADOR"], vista: ([entidad]) => (entidad === "cuentas" ? vistaCuentas() : vistaAdministracion(entidad)) }, { patron: /^\/clinica$/, titulo: "Módulo clínico", roles: ["ROLE_VETERINARIO"], vista: vistaClinica }, { patron: /^\/reportes$/, titulo: "Reportes", roles: ["ROLE_COORDINADOR", "ROLE_VETERINARIO", "ROLE_REPORTES"], vista: vistaReportes });
 alCambiarSesion(pintarBarra);
 iniciar(principal, (ruta) => {
     rutaVisible = ruta;

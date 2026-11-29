@@ -575,3 +575,7 @@ select.control { appearance: none; padding-right: 2.25rem;
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Cuentas por aprobar */
+.pestana .chip-pendiente, .chip-pendiente { background: var(--alerta-fondo); color: var(--alerta-texto); font-weight: 600; }
+.acciones-inicio { justify-content: flex-start; }

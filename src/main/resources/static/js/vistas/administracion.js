@@ -139,7 +139,7 @@ export async function vistaAdministracion(clave) {
     const [filas, especies] = await Promise.all([api(entidad.recurso), api("especies")]);
     const opcionesEspecie = especies.map((e) => ({ valor: String(e.idEspecie), etiqueta: e.nombreEspecie }));
     const nombreEspecie = new Map(especies.map((e) => [e.idEspecie, e.nombreEspecie]));
-    const pestanas = h("nav", { class: "pestanas", "aria-label": "Entidades" }, ENTIDADES.map((e) => h("a", { href: `#/admin/${e.clave}`, class: "pestana", "aria-current": e.clave === clave ? "page" : undefined }, e.titulo)));
+    const pestanas = await pestanasAdministracion(clave);
     const zonaError = h("div", { class: "zona-error" });
     const resultados = h("div", {});
     const busqueda = h("input", { type: "search", class: "control", id: "buscar-admin", placeholder: `Buscar ${entidad.titulo.toLowerCase()}` });
@@ -195,4 +195,14 @@ function capitalizar(s) {
 /** "registrado" o "registrada" según el género de la entidad. */
 function genero(entidad, raiz) {
     return raiz + (entidad.articulo === "la" ? "a" : "o");
+}
+/**
+ * Pestañas de Administración: una por entidad del CRUD y "Cuentas por aprobar",
+ * con el número de veterinarios que esperan aprobación.
+ */
+export async function pestanasAdministracion(actual) {
+    const pendientes = await api("cuentas/veterinarios-pendientes").catch(() => []);
+    const enlaces = ENTIDADES.map((e) => h("a", { href: `#/admin/${e.clave}`, class: "pestana", "aria-current": e.clave === actual ? "page" : undefined }, e.titulo));
+    enlaces.push(h("a", { href: "#/admin/cuentas", class: "pestana", "aria-current": actual === "cuentas" ? "page" : undefined }, "Cuentas por aprobar", pendientes.length > 0 && h("span", { class: "chip-total chip-pendiente dato-mono" }, String(pendientes.length))));
+    return h("nav", { class: "pestanas", "aria-label": "Secciones de administración" }, enlaces);
 }
