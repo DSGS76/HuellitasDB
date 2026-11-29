@@ -1,0 +1,234 @@
+/**
+ * Componentes de interfaz reutilizables, construidos con el DOM (sin frameworks).
+ * Todo el texto que viene de la base de datos se inserta con textContent, nunca
+ * como HTML, para que un nombre o una descripción no puedan inyectar código.
+ */
+import { ErrorApi, mensajeDe } from "./api.js";
+export function h(etiqueta, atributos = {}, ...hijos) {
+    const el = document.createElement(etiqueta);
+    for (const [clave, valor] of Object.entries(atributos)) {
+        if (valor === null || valor === undefined || valor === false)
+            continue;
+        if (clave.startsWith("on") && typeof valor === "function") {
+            el.addEventListener(clave.slice(2).toLowerCase(), valor);
+        }
+        else if (clave === "class") {
+            el.className = String(valor);
+        }
+        else if (valor === true) {
+            el.setAttribute(clave, "");
+        }
+        else {
+            el.setAttribute(clave, String(valor));
+        }
+    }
+    agregar(el, hijos);
+    return el;
+}
+function agregar(padre, hijos) {
+    for (const hijo of hijos) {
+        if (hijo === null || hijo === undefined || hijo === false)
+            continue;
+        if (Array.isArray(hijo))
+            agregar(padre, hijo);
+        else
+            padre.appendChild(hijo instanceof Node ? hijo : document.createTextNode(String(hijo)));
+    }
+}
+/** Ícono SVG fijo (contenido constante, no viene de la API). */
+export function icono(nombre) {
+    const trazos = {
+        huella: '<ellipse cx="7" cy="9" rx="2.2" ry="2.8"/><ellipse cx="12" cy="6.5" rx="2.2" ry="2.8"/>' +
+            '<ellipse cx="17" cy="9" rx="2.2" ry="2.8"/><path d="M12 12c-3 0-5.5 3.2-5.5 5.6 0 1.6 1.3 2.4 2.8 2.4 1.1 0 1.7-.6 2.7-.6s1.6.6 2.7.6c1.5 0 2.8-.8 2.8-2.4C17.5 15.2 15 12 12 12z"/>',
+        cerrar: '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>',
+        buscar: '<circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    };
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", `icono icono-${nombre}`);
+    svg.innerHTML = trazos[nombre];
+    return svg;
+}
+// ── Formatos ────────────────────────────────────────────────────────────────
+/** Código del animal con 4 dígitos, como en la placa del collar: #0007. */
+export function codigoAnimal(id) {
+    return `#${String(id).padStart(4, "0")}`;
+}
+export function fecha(iso) {
+    return h("time", { class: "dato-mono", datetime: iso ?? undefined }, iso ?? "Sin fecha");
+}
+export function diasDesde(iso) {
+    const inicio = new Date(`${iso}T00:00:00`);
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    return Math.max(0, Math.round((hoy.getTime() - inicio.getTime()) / 86400000));
+}
+export function edadTexto(anios) {
+    if (anios === null || anios === undefined)
+        return "Edad desconocida";
+    if (anios < 1) {
+        const meses = Math.max(1, Math.round(anios * 12));
+        return meses === 1 ? "1 mes" : `${meses} meses`;
+    }
+    const redondeado = Math.round(anios * 10) / 10;
+    return `${String(redondeado).replace(".", ",")} ${redondeado === 1 ? "año" : "años"}`;
+}
+export function edadDesdeFecha(iso) {
+    return iso ? diasDesde(iso) / 365.25 : null;
+}
+// ── Piezas de identidad ─────────────────────────────────────────────────────
+/** La placa de collar: el elemento distintivo de la interfaz. */
+export function placa(id, variante = "normal") {
+    return h("span", { class: `placa placa-${variante}`, title: `Código del animal ${id}` }, h("span", { class: "placa-orificio", "aria-hidden": "true" }), h("span", { class: "placa-codigo" }, codigoAnimal(id)));
+}
+const TONOS = {
+    Disponible: "ok", Sano: "ok", Aprobada: "ok",
+    "En proceso": "alerta", "En recuperación": "alerta", Pendiente: "alerta",
+    "En tratamiento": "info",
+    Crítico: "grave", Rechazada: "grave",
+    Adoptado: "neutro", "No disponible": "neutro", Cancelada: "neutro",
+};
+export function estado(valor) {
+    const texto = valor ?? "Sin estado";
+    return h("span", { class: `estado estado-${TONOS[texto] ?? "neutro"}` }, texto);
+}
+/** Recuadro de especie + inicial cuando la foto no existe o no carga. */
+export function retrato(nombre, especie, urlFoto, grande = false) {
+    const clase = `retrato ${grande ? "retrato-grande" : ""} especie-${normalizar(especie)}`;
+    const inicial = h("span", { class: "retrato-inicial", "aria-hidden": "true" }, nombre.charAt(0).toUpperCase());
+    const contenedor = h("div", { class: clase }, inicial);
+    if (urlFoto) {
+        const img = h("img", { src: urlFoto, alt: `Foto de ${nombre}`, loading: "lazy" });
+        img.addEventListener("load", () => contenedor.classList.add("con-foto"));
+        img.addEventListener("error", () => img.remove());
+        contenedor.appendChild(img);
+    }
+    return contenedor;
+}
+export function normalizar(texto) {
+    return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, "-");
+}
+// ── Estados de carga, vacío y error ─────────────────────────────────────────
+export function cargando(texto = "Cargando…") {
+    return h("p", { class: "cargando", role: "status" }, h("span", { class: "punto", "aria-hidden": "true" }), texto);
+}
+export function vacio(titulo, detalle, accion) {
+    return h("div", { class: "vacio" }, h("p", { class: "vacio-titulo" }, titulo), detalle && h("p", {}, detalle), accion);
+}
+/** Muestra el mensaje exacto de la API (R6) con el código HTTP como referencia. */
+export function alerta(error) {
+    const codigo = error instanceof ErrorApi && error.estado > 0 ? error.estado : null;
+    return h("div", { class: "alerta", role: "alert" }, h("p", { class: "alerta-mensaje" }, mensajeDe(error)), codigo && h("p", { class: "alerta-codigo dato-mono" }, `HTTP ${codigo}`));
+}
+// ── Avisos breves (toast) ───────────────────────────────────────────────────
+export function aviso(texto, tipo = "exito") {
+    const region = document.getElementById("avisos");
+    if (!region)
+        return;
+    const nodo = h("div", { class: `aviso aviso-${tipo}` }, texto);
+    region.appendChild(nodo);
+    window.setTimeout(() => {
+        nodo.classList.add("saliendo");
+        window.setTimeout(() => nodo.remove(), 250);
+    }, 4200);
+}
+// ── Diálogos ────────────────────────────────────────────────────────────────
+export function dialogo(titulo, contenido, descripcion) {
+    const cerrar = h("button", { type: "button", class: "boton-icono", "aria-label": "Cerrar" }, icono("cerrar"));
+    const dlg = h("dialog", { class: "dialogo", "aria-labelledby": "dialogo-titulo" }, h("header", { class: "dialogo-cabecera" }, h("div", {}, h("h2", { id: "dialogo-titulo" }, titulo), descripcion && h("p", { class: "dialogo-descripcion" }, descripcion)), cerrar), contenido);
+    cerrar.addEventListener("click", () => dlg.close());
+    dlg.addEventListener("close", () => dlg.remove());
+    dlg.addEventListener("click", (e) => {
+        if (e.target === dlg)
+            dlg.close(); // clic en el fondo
+    });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    return dlg;
+}
+export function confirmar(titulo, detalle, textoAccion, peligro = false) {
+    return new Promise((resolver) => {
+        let resultado = false;
+        const aceptar = h("button", { type: "button", class: peligro ? "boton boton-peligro" : "boton boton-primario" }, textoAccion);
+        const cancelar = h("button", { type: "button", class: "boton boton-secundario" }, "Volver");
+        const dlg = dialogo(titulo, h("div", { class: "dialogo-cuerpo" }, h("p", {}, detalle), h("div", { class: "acciones" }, cancelar, aceptar)));
+        aceptar.addEventListener("click", () => {
+            resultado = true;
+            dlg.close();
+        });
+        cancelar.addEventListener("click", () => dlg.close());
+        dlg.addEventListener("close", () => resolver(resultado));
+    });
+}
+let contadorCampos = 0;
+export function formulario(campos, valores, opciones) {
+    const zonaError = h("div", { class: "zona-error" });
+    const enviar = h("button", { type: "submit", class: opciones.principal ? "boton boton-accion" : "boton boton-primario" }, opciones.textoEnviar);
+    const form = h("form", { class: "formulario", novalidate: true }, opciones.extra, h("div", { class: "rejilla-campos" }, campos.map((c) => campoFormulario(c, valores[c.nombre]))), zonaError, h("div", { class: "acciones" }, enviar));
+    form.addEventListener("submit", async (evento) => {
+        evento.preventDefault();
+        zonaError.replaceChildren();
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+        const datos = {};
+        for (const c of campos) {
+            const control = form.elements.namedItem(c.nombre);
+            const texto = control?.value.trim() ?? "";
+            datos[c.nombre] = texto === "" ? null : c.numerico || c.tipo === "number" ? Number(texto) : texto;
+        }
+        enviar.disabled = true;
+        enviar.textContent = opciones.textoEnviando ?? "Guardando…";
+        try {
+            await opciones.alEnviar(datos);
+        }
+        catch (error) {
+            zonaError.replaceChildren(alerta(error));
+        }
+        finally {
+            enviar.disabled = false;
+            enviar.textContent = opciones.textoEnviar;
+        }
+    });
+    return form;
+}
+function campoFormulario(c, valor) {
+    const id = `campo-${++contadorCampos}`;
+    const texto = valor === null || valor === undefined ? "" : String(valor);
+    const comunes = {
+        id,
+        name: c.nombre,
+        required: c.requerido,
+        class: c.mono ? "control dato-mono" : "control",
+        "aria-describedby": c.ayuda ? `${id}-ayuda` : undefined,
+        autocomplete: c.autocompletar,
+    };
+    let control;
+    if (c.tipo === "textarea") {
+        control = h("textarea", { ...comunes, rows: 3 }, texto);
+    }
+    else if (c.tipo === "select") {
+        control = h("select", comunes, h("option", { value: "" }, c.requerido ? "Selecciona una opción" : "Sin especificar"), (c.opciones ?? []).map((o) => h("option", { value: o.valor, selected: o.valor === texto }, o.etiqueta)));
+    }
+    else {
+        control = h("input", { ...comunes, type: c.tipo ?? "text", value: texto, min: c.min, max: c.max });
+    }
+    return h("div", { class: c.ancho === "completo" || c.tipo === "textarea" ? "campo campo-completo" : "campo" }, h("label", { for: id }, c.etiqueta, c.requerido ? "" : h("span", { class: "opcional" }, " (opcional)")), control, c.ayuda && h("p", { class: "ayuda", id: `${id}-ayuda` }, c.ayuda));
+}
+export function tabla(columnas, filas, acciones) {
+    const encabezados = [...columnas.map((c) => h("th", { scope: "col", class: c.clase }, c.titulo))];
+    if (acciones)
+        encabezados.push(h("th", { scope: "col", class: "col-acciones" }, h("span", { class: "solo-lectores" }, "Acciones")));
+    return h("div", { class: "tabla-marco" }, h("table", { class: "tabla" }, h("thead", {}, h("tr", {}, encabezados)), h("tbody", {}, filas.map((fila) => h("tr", {}, columnas.map((c) => h("td", { "data-etiqueta": c.titulo, class: c.clase }, c.valor(fila) ?? "")), acciones && h("td", { class: "col-acciones" }, h("div", { class: "acciones-fila" }, acciones(fila))))))));
+}
+export function boton(texto, alHacerClic, variante = "secundario") {
+    return h("button", { type: "button", class: `boton boton-${variante}`, onclick: alHacerClic }, texto);
+}
+export function enlace(texto, ruta, clase = "enlace") {
+    return h("a", { href: `#${ruta}`, class: clase }, texto);
+}
+export function encabezado(titulo, detalle, accion) {
+    return h("header", { class: "encabezado-vista" }, h("div", {}, h("h1", { tabindex: "-1" }, titulo), detalle && h("p", { class: "encabezado-detalle" }, detalle)), accion);
+}
