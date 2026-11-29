@@ -1,19 +1,11 @@
 /**
  * Inicio de sesión (POST /api/auth/login) y autoregistro de adoptantes
- * (POST /api/auth/registro, RF-06). Las cuentas de prueba del script SQL se
- * listan para entrar con un clic durante la demostración.
+ * (POST /api/auth/registro, RF-06). Junto al formulario de ingreso se muestra
+ * un animal disponible del catálogo público.
  */
-import { iniciarSesion, registrarAdoptante } from "../api.js";
+import { api, iniciarSesion, registrarAdoptante } from "../api.js";
 import { ir, parametroConsulta } from "../enrutador.js";
-import { alerta, aviso, enlace, formulario, h, haceAnios, PATRON_TELEFONO, PATRON_CORREO, PATRON_CLAVE, CORREO_INVALIDO } from "../ui.js";
-const CLAVE_PRUEBA = "Huellitas2026*";
-const CUENTAS_PRUEBA = [
-    { correo: "laura.martinez@gmail.com", nombre: "Laura Martínez", rol: "Adoptante" },
-    { correo: "andres.perez@gmail.com", nombre: "Andrés Pérez", rol: "Adoptante" },
-    { correo: "mf.ruiz@huellitas.co", nombre: "María Fernanda Ruiz", rol: "Veterinaria" },
-    { correo: "coordinador@huellitas.co", nombre: "Coordinación de adopciones", rol: "Coordinador" },
-    { correo: "reportes@huellitas.co", nombre: "Panel de reportes", rol: "Solo lectura" },
-];
+import { aviso, diasDesde, edadTexto, enlace, formulario, h, haceAnios, placa, retrato, PATRON_TELEFONO, PATRON_CORREO, PATRON_CLAVE, CORREO_INVALIDO } from "../ui.js";
 const INICIO_POR_ROL = {
     ROLE_ADOPTANTE: "/",
     ROLE_VETERINARIO: "/clinica",
@@ -24,7 +16,8 @@ function continuar(usuario) {
     const volver = parametroConsulta("volver");
     ir(volver && volver.startsWith("/") ? volver : INICIO_POR_ROL[usuario.rol]);
 }
-export function vistaIngresar() {
+export async function vistaIngresar() {
+    const destacado = await animalDestacado();
     const form = formulario([
         { nombre: "correo", etiqueta: "Correo", tipo: "email", requerido: true, autocompletar: "username", ancho: "completo" },
         { nombre: "password", etiqueta: "Contraseña", tipo: "password", requerido: true, autocompletar: "current-password", ancho: "completo" },
@@ -37,26 +30,26 @@ export function vistaIngresar() {
             continuar(usuario);
         },
     });
-    const errorPrueba = h("div", { class: "zona-error" });
-    const cuentas = h("ul", { class: "cuentas-prueba" }, CUENTAS_PRUEBA.map((c) => h("li", {}, h("button", {
-        type: "button",
-        class: "cuenta-prueba",
-        onclick: async (e) => {
-            const boton = e.currentTarget;
-            boton.disabled = true;
-            errorPrueba.replaceChildren();
-            try {
-                const usuario = await iniciarSesion(c.correo, CLAVE_PRUEBA);
-                aviso(`Sesión iniciada como ${c.nombre}`);
-                continuar(usuario);
-            }
-            catch (error) {
-                errorPrueba.replaceChildren(alerta(error));
-                boton.disabled = false;
-            }
-        },
-    }, h("span", { class: "cuenta-prueba-nombre" }, c.nombre), h("span", { class: "cuenta-prueba-rol" }, c.rol), h("span", { class: "cuenta-prueba-correo dato-mono" }, c.correo)))));
-    return h("section", { class: "vista vista-acceso" }, h("div", { class: "acceso-formulario panel" }, h("h1", { tabindex: "-1" }, "Ingresar"), h("p", { class: "encabezado-detalle" }, "Usa el correo y la contraseña de tu cuenta."), form, h("p", { class: "nota" }, "¿Quieres adoptar y aún no tienes cuenta? ", enlace("Crea una cuenta", "/registro"))), h("aside", { class: "acceso-pruebas", "aria-labelledby": "titulo-pruebas" }, h("h2", { id: "titulo-pruebas" }, "Cuentas de prueba"), h("p", {}, "Entra con un clic para revisar cada módulo. Todas usan la contraseña ", h("code", { class: "dato-mono" }, CLAVE_PRUEBA), "."), cuentas, errorPrueba));
+    return h("section", { class: "vista vista-acceso" }, h("div", { class: "acceso-formulario panel" }, h("h1", { tabindex: "-1" }, "Ingresar"), h("p", { class: "encabezado-detalle" }, "Usa el correo y la contraseña de tu cuenta."), form, h("p", { class: "nota" }, "¿Quieres adoptar y aún no tienes cuenta? ", enlace("Crea una cuenta", "/registro"))), destacado ?? "");
+}
+/**
+ * Tarjeta con un animal disponible elegido al azar: recuerda para qué existe la
+ * cuenta. Usa el catálogo público; si no hay animales o la API falla, no se muestra.
+ */
+async function animalDestacado() {
+    let animales;
+    try {
+        animales = await api("animales/disponibles");
+    }
+    catch {
+        return null;
+    }
+    if (animales.length === 0)
+        return null;
+    const a = animales[Math.floor(Math.random() * animales.length)];
+    const dias = diasDesde(a.fechaIngreso);
+    const detalle = [a.especie, a.raza].filter(Boolean).join(", ");
+    return h("aside", { class: "acceso-destacado", "aria-labelledby": "titulo-destacado" }, h("a", { href: `#/animal/${a.idAnimal}`, class: "destacado-tarjeta" }, retrato(a.nombre, a.especie, a.urlFoto), placa(a.idAnimal), h("div", { class: "destacado-cuerpo" }, h("p", { class: "destacado-espera" }, dias === 1 ? "Lleva 1 día esperando un hogar" : `Lleva ${dias} días esperando un hogar`), h("h2", { id: "titulo-destacado", class: "destacado-nombre" }, a.nombre), h("p", { class: "tarjeta-detalle" }, `${detalle}. ${a.sexo}, ${edadTexto(a.edadAnios)}.`), a.descripcion && h("p", { class: "destacado-descripcion" }, a.descripcion), h("span", { class: "destacado-enlace" }, `Conocer a ${a.nombre}`))));
 }
 export function vistaRegistro() {
     const form = formulario([

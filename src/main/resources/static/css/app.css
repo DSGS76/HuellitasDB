@@ -127,6 +127,7 @@ code { font-size: 0.9em; }
 .barra :focus-visible { outline-color: #F3F1EA; }
 
 .cuenta { grid-area: cuenta; display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; }
+@media (max-width: 479px) { .cuenta .boton-accion { display: none; } }
 .cuenta-datos { display: none; flex-direction: column; align-items: flex-end; line-height: 1.25; }
 .cuenta-rol { font-weight: 700; font-size: 0.875rem; color: #FFFFFF; }
 .cuenta-correo { font-size: 0.8125rem; color: rgba(243, 241, 234, 0.72); }
@@ -497,19 +498,22 @@ select.control { appearance: none; padding-right: 2.25rem;
 .acceso-formulario { display: flex; flex-direction: column; gap: 1.25rem; }
 .acceso-formulario .acciones { justify-content: stretch; }
 .acceso-formulario .acciones .boton { flex: 1; }
-.acceso-pruebas { display: flex; flex-direction: column; gap: 0.75rem; padding-top: 0.5rem; }
-.acceso-pruebas > p { color: var(--tinta-suave); }
-
-.cuentas-prueba { list-style: none; margin: 0.25rem 0 0; padding: 0; display: grid; gap: 0.6rem; }
-.cuenta-prueba {
-  width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 0.1rem 1rem; text-align: left;
-  padding: 0.85rem 1rem; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio);
-  font: inherit; color: inherit; cursor: pointer; transition: border-color 0.15s;
+/* Animal disponible junto al formulario de ingreso */
+.destacado-tarjeta {
+  position: relative; display: flex; flex-direction: column;
+  background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio-grande);
+  overflow: hidden; color: inherit; text-decoration: none; transition: border-color 0.15s;
 }
-.cuenta-prueba:hover { border-color: var(--bosque); }
-.cuenta-prueba-nombre { font-weight: 700; color: var(--bosque); }
-.cuenta-prueba-rol { font-size: 0.8125rem; font-weight: 600; color: var(--tinta-suave); align-self: center; }
-.cuenta-prueba-correo { grid-column: 1 / -1; color: var(--tinta-suave); font-size: 0.8125rem; }
+.destacado-tarjeta:hover { border-color: var(--bosque); color: inherit; }
+.destacado-tarjeta .retrato { aspect-ratio: 16 / 9; }
+.destacado-tarjeta .retrato-inicial { font-size: 8rem; }
+.destacado-tarjeta > .placa { position: absolute; top: 1rem; left: 1rem; transform: rotate(-4deg); transform-origin: left center; }
+.destacado-cuerpo { display: flex; flex-direction: column; gap: 0.35rem; padding: 1.25rem 1.5rem 1.5rem; }
+.destacado-espera { color: var(--bosque); font-weight: 700; font-size: 0.9375rem; }
+.destacado-nombre { font-size: 2.25rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
+.destacado-descripcion { margin-top: 0.25rem; max-width: 46ch; }
+.destacado-enlace { margin-top: 0.75rem; font-weight: 700; color: var(--bosque); text-decoration: underline; text-underline-offset: 0.18em; }
+.destacado-tarjeta:hover .destacado-enlace { color: var(--bosque-oscuro); }
 
 .registro-panel { max-width: 760px; display: flex; flex-direction: column; gap: 1.25rem; }
 
