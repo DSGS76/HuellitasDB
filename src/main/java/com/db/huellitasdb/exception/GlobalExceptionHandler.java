@@ -17,6 +17,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Punto central de traducción de excepciones a respuestas JSON.
@@ -36,11 +38,30 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
+    /**
+     * Violación de una restricción de PostgreSQL. Se explica en español según el
+     * SQLSTATE y se conserva el nombre de la restricción (fk_, uq_, chk_) para
+     * poder ubicarla en el script SQL.
+     */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> integrity(DataIntegrityViolationException ex, HttpServletRequest request) {
-        String detalle = ex.getMostSpecificCause() == null ? ex.getMessage() : ex.getMostSpecificCause().getMessage();
-        return build(HttpStatus.CONFLICT, "La operación incumple una restricción de la base de datos: " + detalle, request);
+        Throwable causa = ex.getMostSpecificCause();
+        String detalle = causa == null ? ex.getMessage() : causa.getMessage();
+        String estado = causa instanceof SQLException sql ? sql.getSQLState() : null;
+        Matcher m = NOMBRE_RESTRICCION.matcher(detalle == null ? "" : detalle);
+        String restriccion = m.find() ? " (" + m.group(1) + ")" : "";
+        String mensaje = switch (estado == null ? "" : estado) {
+            case "23503" -> "No se puede completar la operación porque el registro está relacionado con otros datos"
+                    + " o hace referencia a uno que no existe" + restriccion;
+            case "23505" -> "Ya existe un registro con ese valor y no se puede repetir" + restriccion;
+            case "23514" -> "Los datos no cumplen una regla de la base de datos" + restriccion;
+            case "23502" -> "Falta un dato obligatorio" + restriccion;
+            default -> "La operación incumple una restricción de la base de datos: " + detalle;
+        };
+        return build(HttpStatus.CONFLICT, mensaje, request);
     }
+
+    private static final Pattern NOMBRE_RESTRICCION = Pattern.compile("(?:constraint|column) \"([^\"]+)\"");
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ApiError> badRequest(Exception ex, HttpServletRequest request) {
