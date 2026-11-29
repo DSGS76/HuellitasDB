@@ -35,6 +35,9 @@ build/
 ### Configuración local y credenciales ###
 .env
 *.env
+/requests/results-endpoints.csv
+/requests/verify-endpoints.ps1
+/requests/verify-output.txt
 
 ### Documentación académica del proyecto (no se versiona) ###
 /BD_ProyectoFinal_lineamientos.docx.md
