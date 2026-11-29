@@ -6,6 +6,11 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 
+/**
+ * Entidad principal del refugio y representación de la tabla animal.
+ * Las fechas se manejan con LocalDate porque en PostgreSQL son columnas DATE.
+ * Los campos opcionales del modelo relacional también pueden ser null en Java.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

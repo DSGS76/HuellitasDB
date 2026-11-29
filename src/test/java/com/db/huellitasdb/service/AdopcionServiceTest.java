@@ -25,6 +25,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * Pruebas unitarias de las reglas de adopción con repositorios simulados.
+ * No necesitan PostgreSQL: Mockito permite comprobar qué operaciones ejecuta
+ * el servicio y que los casos inválidos nunca lleguen a guardar cambios.
+ */
 @ExtendWith(MockitoExtension.class)
 class AdopcionServiceTest {
     @Mock

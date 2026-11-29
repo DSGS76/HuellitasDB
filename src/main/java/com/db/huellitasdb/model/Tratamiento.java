@@ -6,6 +6,10 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 
+/**
+ * Tratamiento clínico de un animal (tabla tratamiento).
+ * Una fechaFin igual a null significa que el tratamiento continúa activo.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

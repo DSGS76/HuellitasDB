@@ -14,6 +14,11 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Endpoints de animales: CRUD administrativo y consultas públicas.
+ * Las rutas literales /disponibles y /{id}/ficha son independientes del CRUD.
+ * Las reglas de negocio se delegan a AnimalService y las consultas a AnimalRepository.
+ */
 @RestController
 @RequestMapping("/api/animales")
 public class AnimalController {

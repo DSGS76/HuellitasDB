@@ -11,6 +11,12 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/**
+ * Acceso a datos de la tabla especie.
+ * JdbcTemplate se usa en las lecturas y NamedParameterJdbcTemplate en las
+ * escrituras. Los valores siempre viajan como parámetros, nunca concatenados.
+ * findById devuelve null para que el controlador pueda responder 404.
+ */
 @Repository
 public class EspecieRepository {
     private final JdbcTemplate jdbcTemplate;
@@ -24,6 +30,7 @@ public class EspecieRepository {
     private final RowMapper<Especie> mapper = (rs, rowNum) -> new Especie(
             rs.getInt("id_especie"), rs.getString("nombre_especie"));
 
+    // ── Lecturas: el RowMapper transforma cada ResultSet en un objeto Java ──
     public List<Especie> findAll() {
         return jdbcTemplate.query("SELECT * FROM especie ORDER BY id_especie", mapper);
     }
@@ -34,6 +41,7 @@ public class EspecieRepository {
         return resultado.isEmpty() ? null : resultado.getFirst();
     }
 
+    // ── Escrituras: INSERT recupera el id; UPDATE/DELETE informan filas afectadas ──
     public int save(Especie especie) {
         String sql = "INSERT INTO especie (nombre_especie) VALUES (:nombre)";
         MapSqlParameterSource params = new MapSqlParameterSource("nombre", especie.getNombreEspecie());

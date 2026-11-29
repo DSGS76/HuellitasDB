@@ -11,6 +11,11 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * CRUD del historial de tratamientos.
+ * POST y /{id}/finalizar son transaccionales porque también pueden modificar
+ * el estado de salud del animal; las demás operaciones son CRUD convencional.
+ */
 @RestController
 @RequestMapping("/api/tratamientos")
 public class TratamientoController {

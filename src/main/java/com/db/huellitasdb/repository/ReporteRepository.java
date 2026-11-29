@@ -14,6 +14,11 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * Consultas de solo lectura para el panel administrativo.
+ * Aquí se concentran los JOIN, GROUP BY, agregaciones y subconsultas de los
+ * reportes, separados de los repositorios CRUD para facilitar su mantenimiento.
+ */
 @Repository
 public class ReporteRepository {
     private final JdbcTemplate jdbcTemplate;
@@ -31,6 +36,7 @@ public class ReporteRepository {
                 rs.getLong("adoptados"), rs.getBigDecimal("prom_dias_en_refugio")));
     }
 
+    // RF-16: el intervalo se calcula en la BD con un parámetro entero seguro.
     public List<ProximaDosis> getProximasDosis(int dias) {
         String sql = """
                 SELECT a.id_animal, a.nombre AS animal, e.nombre_especie AS especie,
@@ -50,6 +56,7 @@ public class ReporteRepository {
                 rs.getInt("dias_restantes")));
     }
 
+    // RF-17: el filtro de año es opcional; solo se agrega SQL fijo y valores parametrizados.
     public List<AdopcionMensual> getAdopcionesMensuales(Integer anio) {
         StringBuilder sql = new StringBuilder("""
                 SELECT EXTRACT(YEAR FROM s.fecha_respuesta)::int AS anio,

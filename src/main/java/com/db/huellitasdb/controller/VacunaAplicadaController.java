@@ -10,6 +10,11 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Historial de dosis aplicadas.
+ * POST y PUT pasan por ClinicaService para validar RN-16 antes de ejecutar SQL;
+ * las lecturas y DELETE usan directamente el repositorio.
+ */
 @RestController
 @RequestMapping("/api/vacunas-aplicadas")
 public class VacunaAplicadaController {

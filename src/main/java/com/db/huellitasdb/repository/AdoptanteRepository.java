@@ -12,6 +12,11 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * CRUD de adoptante y consultas relacionadas con solicitudes.
+ * El RowMapper centraliza la conversión de columnas SQL a atributos Java.
+ * save recupera con KeyHolder el id generado por la secuencia SERIAL.
+ */
 @Repository
 public class AdoptanteRepository {
     private final JdbcTemplate jdbcTemplate;
@@ -28,6 +33,7 @@ public class AdoptanteRepository {
             rs.getString("telefono"), rs.getString("correo"), rs.getString("direccion"),
             rs.getString("ciudad"), rs.getString("tipo_vivienda"));
 
+    // ── Lecturas: se usa query() para evitar excepciones cuando no hay resultados ──
     public List<Adoptante> findAll() {
         return jdbcTemplate.query("SELECT * FROM adoptante ORDER BY id_adoptante", mapper);
     }
@@ -38,6 +44,7 @@ public class AdoptanteRepository {
         return resultado.isEmpty() ? null : resultado.getFirst();
     }
 
+    // ── Escrituras: params() evita repetir el mapeo en INSERT y UPDATE ──
     public int save(Adoptante a) {
         String sql = """
                 INSERT INTO adoptante (documento, nombres, apellidos, fecha_nacimiento, telefono,

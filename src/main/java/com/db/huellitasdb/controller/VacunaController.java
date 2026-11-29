@@ -9,6 +9,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * CRUD del catálogo de vacunas (RF-12).
+ * GET /especie/{idEspecie} facilita seleccionar solo vacunas compatibles con un animal.
+ */
 @RestController
 @RequestMapping("/api/vacunas")
 public class VacunaController {

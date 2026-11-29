@@ -16,6 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 
+/**
+ * Casos de uso del módulo veterinario.
+ * Las operaciones @Transactional garantizan que el historial clínico y el estado
+ * del animal queden sincronizados: si algo falla, PostgreSQL revierte todo.
+ */
 @Service
 public class ClinicaService {
     private final AnimalRepository animalRepository;
@@ -35,6 +40,7 @@ public class ClinicaService {
         this.tratamientoRepository = tratamientoRepository;
     }
 
+    /** RF-13: verifica las tres FK y la compatibilidad de especies antes del INSERT. */
     @Transactional
     public VacunaAplicada registrarVacuna(VacunaAplicada aplicacion) {
         validarAplicacion(aplicacion);
@@ -52,6 +58,7 @@ public class ClinicaService {
         return vacunaAplicadaRepository.findById(id);
     }
 
+    /** RF-14: un tratamiento abierto también cambia el animal a En tratamiento. */
     @Transactional
     public Tratamiento registrarTratamiento(Tratamiento tratamiento) {
         Animal animal = getAnimal(tratamiento.getIdAnimal());
@@ -63,6 +70,10 @@ public class ClinicaService {
         return tratamientoRepository.findById(id);
     }
 
+    /**
+     * Cierra un tratamiento. Si ya no queda ninguno activo para ese animal,
+     * cambia su salud a En recuperación dentro de la misma transacción.
+     */
     @Transactional
     public Tratamiento finalizarTratamiento(int id, LocalDate fechaFin) {
         Tratamiento tratamiento = tratamientoRepository.findById(id);

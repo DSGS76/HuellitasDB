@@ -17,6 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * Panel de reportes administrativos (RF-16 a RF-19 y preguntas de negocio).
+ * Todos los endpoints son GET porque estas operaciones no modifican datos.
+ * Los DTO de respuesta contienen únicamente las columnas necesarias para la interfaz.
+ */
 @RestController
 @RequestMapping("/api/reportes")
 public class ReporteController {

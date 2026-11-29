@@ -6,6 +6,11 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 
+/**
+ * Datos de una persona registrada para adoptar (tabla adoptante).
+ * El documento y el correo son únicos; la fecha de nacimiento permite validar
+ * la mayoría de edad antes de crear una solicitud de adopción.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

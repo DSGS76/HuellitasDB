@@ -4,6 +4,10 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * Profesional responsable de vacunas y tratamientos (tabla veterinario).
+ * La tarjeta profesional identifica al veterinario y no puede repetirse.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

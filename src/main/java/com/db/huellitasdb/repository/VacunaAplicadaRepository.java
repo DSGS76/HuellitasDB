@@ -12,6 +12,11 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * Persistencia del historial de vacunación.
+ * Este repositorio solo ejecuta SQL; la validación RN-16 que cruza animal,
+ * vacuna y especie se realiza en ClinicaService antes de guardar.
+ */
 @Repository
 public class VacunaAplicadaRepository {
     private final JdbcTemplate jdbcTemplate;
@@ -27,6 +32,7 @@ public class VacunaAplicadaRepository {
             rs.getInt("id_veterinario"), rs.getObject("fecha_aplicacion", LocalDate.class),
             rs.getInt("numero_dosis"), rs.getObject("fecha_proxima_dosis", LocalDate.class));
 
+    // ── Lecturas del historial completo o de un solo animal ──
     public List<VacunaAplicada> findAll() {
         return jdbcTemplate.query("SELECT * FROM vacuna_aplicada ORDER BY id_aplicacion", mapper);
     }
@@ -42,6 +48,7 @@ public class VacunaAplicadaRepository {
                 mapper, idAnimal);
     }
 
+    // ── Escrituras; las restricciones UNIQUE y CHECK siguen activas en la BD ──
     public int save(VacunaAplicada va) {
         String sql = """
                 INSERT INTO vacuna_aplicada (id_animal, id_vacuna, id_veterinario, fecha_aplicacion,

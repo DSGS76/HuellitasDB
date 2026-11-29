@@ -9,6 +9,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * CRUD REST de especies: GET lista/id, POST, PUT y DELETE.
+ * El controlador traduce el resultado del repositorio a códigos HTTP; no contiene SQL.
+ */
 @RestController
 @RequestMapping("/api/especies")
 public class EspecieController {

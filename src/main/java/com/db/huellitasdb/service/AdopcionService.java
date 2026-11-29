@@ -18,6 +18,12 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.util.Objects;
 
+/**
+ * Reglas del proceso de adopción.
+ * Cada caso de uso es transaccional y combina solicitudes, animales y adoptantes.
+ * Los bloqueos FOR UPDATE evitan aprobar o crear procesos concurrentes sobre el
+ * mismo recurso; una excepción provoca rollback y evita cambios a medias.
+ */
 @Service
 public class AdopcionService {
     private final SolicitudAdopcionRepository solicitudRepository;

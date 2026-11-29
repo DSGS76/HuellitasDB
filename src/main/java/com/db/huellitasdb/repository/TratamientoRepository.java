@@ -12,6 +12,11 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * CRUD de tratamientos y operaciones para consultar o cerrar tratamientos activos.
+ * countActivosByAnimal permite decidir si el estado de salud debe pasar a
+ * En recuperación cuando se finaliza el último tratamiento abierto.
+ */
 @Repository
 public class TratamientoRepository {
     private final JdbcTemplate jdbcTemplate;
@@ -27,6 +32,7 @@ public class TratamientoRepository {
             rs.getString("diagnostico"), rs.getString("medicamento"),
             rs.getObject("fecha_inicio", LocalDate.class), rs.getObject("fecha_fin", LocalDate.class));
 
+    // ── Lecturas del historial clínico ──
     public List<Tratamiento> findAll() {
         return jdbcTemplate.query("SELECT * FROM tratamiento ORDER BY id_tratamiento", mapper);
     }
@@ -42,6 +48,7 @@ public class TratamientoRepository {
                 mapper, idAnimal);
     }
 
+    // ── Escrituras y cierre de tratamientos ──
     public int save(Tratamiento t) {
         String sql = """
                 INSERT INTO tratamiento (id_animal, id_veterinario, diagnostico, medicamento, fecha_inicio, fecha_fin)

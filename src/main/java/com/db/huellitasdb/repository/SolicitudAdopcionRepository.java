@@ -12,6 +12,12 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * Acceso JDBC a solicitud_adopcion.
+ * Los métodos ForUpdate bloquean la fila durante una transacción para impedir
+ * que dos usuarios cambien simultáneamente la misma solicitud. Los cambios de
+ * estado siempre registran fecha_respuesta mediante CURRENT_DATE de PostgreSQL.
+ */
 @Repository
 public class SolicitudAdopcionRepository {
     private final JdbcTemplate jdbcTemplate;
@@ -27,6 +33,7 @@ public class SolicitudAdopcionRepository {
             rs.getObject("fecha_solicitud", LocalDate.class), rs.getString("motivo"), rs.getString("estado"),
             rs.getObject("fecha_respuesta", LocalDate.class), rs.getString("observacion"));
 
+    // ── Lecturas: FOR UPDATE exige una transacción activa en el servicio ──
     public List<SolicitudAdopcion> findAll() {
         return jdbcTemplate.query("SELECT * FROM solicitud_adopcion ORDER BY id_solicitud", mapper);
     }
@@ -64,6 +71,7 @@ public class SolicitudAdopcionRepository {
         return total == null ? 0 : total;
     }
 
+    // ── Escrituras: el estado inicial lo asigna AdopcionService, no el cliente ──
     public int save(SolicitudAdopcion s) {
         String sql = """
                 INSERT INTO solicitud_adopcion (id_adoptante, id_animal, fecha_solicitud, motivo, estado,
@@ -94,6 +102,7 @@ public class SolicitudAdopcionRepository {
                 .addValue("observacion", observacion).addValue("id", id));
     }
 
+    /** Al aprobar una solicitud, cierra automáticamente otras pendientes del mismo animal. */
     public int rechazarPendientesDelAnimal(int idAnimal, int idSolicitudAprobada, String observacion) {
         String sql = """
                 UPDATE solicitud_adopcion SET estado = 'Rechazada', fecha_respuesta = CURRENT_DATE,

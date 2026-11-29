@@ -11,6 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Set;
 
+/**
+ * Casos de uso relacionados con la ficha y el estado clínico del animal.
+ * Se separa del controlador para reunir varias consultas en una sola respuesta
+ * y para mantener las validaciones fuera de la capa HTTP.
+ */
 @Service
 public class AnimalService {
     private static final Set<String> ESTADOS_SALUD = Set.of("Sano", "En tratamiento", "En recuperación", "Crítico");
@@ -23,6 +28,7 @@ public class AnimalService {
         this.tratamientoRepository = tratamientoRepository;
     }
 
+    /** RF-05: reúne en una transacción de lectura los datos de tres consultas relacionadas. */
     @Transactional(readOnly = true)
     public FichaAnimal getFicha(int idAnimal) {
         Animal animal = animalRepository.findById(idAnimal);
@@ -33,6 +39,7 @@ public class AnimalService {
                 animalRepository.findHistorialVacunacion(idAnimal), tratamientoRepository.findByAnimal(idAnimal));
     }
 
+    /** RF-15: valida el valor antes del UPDATE y devuelve el animal ya actualizado. */
     @Transactional
     public Animal cambiarEstadoSalud(int idAnimal, String estadoSalud) {
         if (!ESTADOS_SALUD.contains(estadoSalud)) {

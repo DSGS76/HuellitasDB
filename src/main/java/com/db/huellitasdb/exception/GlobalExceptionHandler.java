@@ -12,6 +12,11 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.time.LocalDateTime;
 
+/**
+ * Punto central de traducción de excepciones a respuestas JSON.
+ * Evita repetir try/catch en todos los controladores y asegura que la interfaz
+ * siempre reciba estado, mensaje y ruta con el mismo formato.
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 

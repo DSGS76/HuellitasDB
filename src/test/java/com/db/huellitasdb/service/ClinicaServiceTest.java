@@ -24,6 +24,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/** Verifica RN-16 sin conectarse a la base de datos, usando dobles de los repositorios. */
 @ExtendWith(MockitoExtension.class)
 class ClinicaServiceTest {
     @Mock private AnimalRepository animalRepository;

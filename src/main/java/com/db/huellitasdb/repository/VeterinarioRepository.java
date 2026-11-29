@@ -11,6 +11,11 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/**
+ * Persistencia de veterinarios mediante JDBC, sin JPA ni ORM.
+ * update y delete devuelven el número de filas afectadas: cero indica que
+ * el identificador no existe y permite al controlador responder 404.
+ */
 @Repository
 public class VeterinarioRepository {
     private final JdbcTemplate jdbcTemplate;
@@ -26,6 +31,7 @@ public class VeterinarioRepository {
             rs.getString("apellidos"), rs.getString("tarjeta_profesional"),
             rs.getString("telefono"), rs.getString("correo"));
 
+    // ── Lecturas ──
     public List<Veterinario> findAll() {
         return jdbcTemplate.query("SELECT * FROM veterinario ORDER BY id_veterinario", mapper);
     }
@@ -36,6 +42,7 @@ public class VeterinarioRepository {
         return resultado.isEmpty() ? null : resultado.getFirst();
     }
 
+    // ── Escrituras con parámetros nombrados ──
     public int save(Veterinario v) {
         String sql = """
                 INSERT INTO veterinario (documento, nombres, apellidos, tarjeta_profesional, telefono, correo)

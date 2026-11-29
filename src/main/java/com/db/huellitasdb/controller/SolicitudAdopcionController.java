@@ -14,6 +14,11 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Gestión del proceso de adopción (RF-07 a RF-10).
+ * PUT solo edita el motivo. Aprobar, rechazar y cancelar tienen rutas PATCH
+ * específicas para impedir que un cliente cambie estados sin pasar por las reglas.
+ */
 @RestController
 @RequestMapping("/api/solicitudes")
 public class SolicitudAdopcionController {

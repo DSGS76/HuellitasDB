@@ -14,6 +14,12 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * Repositorio de animal y de sus consultas públicas.
+ * Contiene el CRUD, bloqueos FOR UPDATE para adopciones, filtros dinámicos,
+ * subconsultas y acceso a vistas. CATALOGO_SELECT se reutiliza para no repetir
+ * el JOIN entre la vista de disponibles y especie.
+ */
 @Repository
 public class AnimalRepository {
     private final JdbcTemplate jdbcTemplate;
@@ -45,6 +51,7 @@ public class AnimalRepository {
             JOIN especie e ON e.id_especie = v.id_especie
             """;
 
+    // ── CRUD: lecturas y bloqueo pesimista usado durante una adopción ──
     public List<Animal> findAll() {
         return jdbcTemplate.query("SELECT * FROM animal ORDER BY id_animal", mapper);
     }
@@ -60,6 +67,7 @@ public class AnimalRepository {
         return resultado.isEmpty() ? null : resultado.getFirst();
     }
 
+    // COALESCE conserva en la inserción los DEFAULT definidos por PostgreSQL.
     public int save(Animal a) {
         String sql = """
                 INSERT INTO animal (nombre, id_especie, raza, sexo, fecha_nacimiento_aprox,
@@ -89,6 +97,11 @@ public class AnimalRepository {
                 new MapSqlParameterSource("id", id));
     }
 
+    /**
+     * Construye el WHERE solamente con los filtros recibidos.
+     * Se concatenan fragmentos SQL controlados por el backend; los valores del
+     * usuario se agregan como :parámetros para impedir inyección SQL.
+     */
     public List<AnimalCatalogo> findDisponibles(Integer idEspecie, String sexo,
                                                  Integer edadMin, Integer edadMax) {
         StringBuilder sql = new StringBuilder(CATALOGO_SELECT).append(" WHERE 1=1");

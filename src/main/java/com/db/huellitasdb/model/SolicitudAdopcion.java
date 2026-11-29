@@ -6,6 +6,11 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 
+/**
+ * Proceso de adopción que relaciona un adoptante con un animal.
+ * Mientras está Pendiente no tiene fechaRespuesta; al aprobarse, rechazarse
+ * o cancelarse, el servicio registra la fecha y actualiza el estado del animal.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

@@ -9,6 +9,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * CRUD de veterinarios (RF-11).
+ * DELETE puede ser rechazado por una FK si el profesional ya tiene historial clínico.
+ */
 @RestController
 @RequestMapping("/api/veterinarios")
 public class VeterinarioController {

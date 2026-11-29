@@ -9,6 +9,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Registro y administración de adoptantes (RF-06).
+ * Incluye una consulta con subconsultas para saber quiénes solicitaron una especie.
+ */
 @RestController
 @RequestMapping("/api/adoptantes")
 public class AdoptanteController {

@@ -11,6 +11,11 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/**
+ * CRUD del catálogo de vacunas y filtro por especie.
+ * La base de datos protege la unicidad de nombre + especie y las llaves foráneas;
+ * cualquier violación se transforma en una respuesta de error por el advice global.
+ */
 @Repository
 public class VacunaRepository {
     private final JdbcTemplate jdbcTemplate;
@@ -25,6 +30,7 @@ public class VacunaRepository {
             rs.getInt("id_vacuna"), rs.getString("nombre"),
             rs.getString("enfermedad_previene"), rs.getInt("id_especie"));
 
+    // ── Lecturas del catálogo completo, por id o por especie ──
     public List<Vacuna> findAll() {
         return jdbcTemplate.query("SELECT * FROM vacuna ORDER BY id_vacuna", mapper);
     }
@@ -38,6 +44,7 @@ public class VacunaRepository {
         return jdbcTemplate.query("SELECT * FROM vacuna WHERE id_especie = ? ORDER BY nombre", mapper, idEspecie);
     }
 
+    // ── Escrituras con recuperación de la llave SERIAL ──
     public int save(Vacuna v) {
         String sql = "INSERT INTO vacuna (nombre, enfermedad_previene, id_especie) " +
                 "VALUES (:nombre, :enfermedad, :idEspecie)";
