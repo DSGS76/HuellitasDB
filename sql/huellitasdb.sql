@@ -58,6 +58,13 @@ CREATE TABLE veterinario (
 -- La contraseña se guarda cifrada con BCrypt, nunca en texto plano (RNF-04).
 -- Un adoptante o un veterinario tienen como máximo una cuenta (UNIQUE), y el
 -- CHECK de perfil obliga a que el rol coincida con la entidad vinculada.
+-- activo = FALSE impide iniciar sesión (cuenta desactivada o aún sin aprobar);
+-- aprobada = FALSE marca a un veterinario registrado desde la web que espera
+-- la aprobación del coordinador.
+-- Las FK hacia adoptante y veterinario usan ON DELETE CASCADE: la cuenta no
+-- tiene sentido sin su persona y se borra con ella. El historial (solicitudes,
+-- vacunas, tratamientos) sigue en RESTRICT, así que una persona con historial
+-- no se puede borrar: en ese caso se desactiva su acceso.
 CREATE TABLE usuario_sistema (
                              id_usuario      SERIAL        CONSTRAINT pk_usuario_sistema PRIMARY KEY,
                              correo          VARCHAR(100)  NOT NULL
@@ -72,16 +79,19 @@ CREATE TABLE usuario_sistema (
                                      CHECK (rol IN ('ROLE_ADOPTANTE', 'ROLE_VETERINARIO',
                                                     'ROLE_COORDINADOR', 'ROLE_REPORTES')),
                              activo          BOOLEAN       NOT NULL DEFAULT TRUE,
+                             aprobada        BOOLEAN       NOT NULL DEFAULT TRUE,
                              id_adoptante    INT
                                  CONSTRAINT uq_usuario_sistema_adoptante UNIQUE
                                  CONSTRAINT fk_usuario_sistema_adoptante
                                      REFERENCES adoptante (id_adoptante)
-                                     ON DELETE RESTRICT ON UPDATE CASCADE,
+                                     ON DELETE CASCADE ON UPDATE CASCADE,
                              id_veterinario  INT
                                  CONSTRAINT uq_usuario_sistema_veterinario UNIQUE
                                  CONSTRAINT fk_usuario_sistema_veterinario
                                      REFERENCES veterinario (id_veterinario)
-                                     ON DELETE RESTRICT ON UPDATE CASCADE,
+                                     ON DELETE CASCADE ON UPDATE CASCADE,
+                             -- Una cuenta que no ha sido aprobada no puede estar activa
+                             CONSTRAINT chk_usuario_sistema_aprobada_activa CHECK (aprobada OR NOT activo),
                              CONSTRAINT chk_usuario_sistema_perfil_rol CHECK (
                                  (rol = 'ROLE_ADOPTANTE'   AND id_adoptante IS NOT NULL AND id_veterinario IS NULL) OR
                                  (rol = 'ROLE_VETERINARIO' AND id_veterinario IS NOT NULL AND id_adoptante IS NULL) OR
@@ -274,8 +284,8 @@ INSERT INTO usuario_sistema (correo, password_hash, rol, id_adoptante, id_veteri
 
 -- Veterinaria que se registró desde la web y espera la aprobación del
 -- coordinador: su cuenta está inactiva y todavía no puede iniciar sesión.
-INSERT INTO usuario_sistema (correo, password_hash, rol, activo, id_veterinario) VALUES
-    ('p.gomez@huellitas.co',      '$2a$10$OFgFl.06MxJBYBtvlwA2O.ZU8.u9aWAIwMy4LwvWsHtVKY83MM6x2', 'ROLE_VETERINARIO', FALSE, 5);
+INSERT INTO usuario_sistema (correo, password_hash, rol, activo, aprobada, id_veterinario) VALUES
+    ('p.gomez@huellitas.co',      '$2a$10$OFgFl.06MxJBYBtvlwA2O.ZU8.u9aWAIwMy4LwvWsHtVKY83MM6x2', 'ROLE_VETERINARIO', FALSE, FALSE, 5);
 
 -- =====================================================================
 -- 5. RESTRICCIONES CON NOMBRE (diccionario de datos)
@@ -689,8 +699,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE
        adoptante, solicitud_adopcion        TO huellitas_app;
 
 -- Credenciales: la app consulta, registra y actualiza cuentas (aprobar a un
--- veterinario pone activo = TRUE). DELETE solo se usa para rechazar un
--- registro de veterinario que nunca fue aprobado.
+-- veterinario, desactivar o reactivar el acceso). DELETE se usa para rechazar
+-- un registro de veterinario y, por el ON DELETE CASCADE, al eliminar a un
+-- adoptante o veterinario que tiene cuenta.
 GRANT SELECT, INSERT, UPDATE, DELETE ON usuario_sistema TO huellitas_app;
 
 -- Necesario para INSERT ... RETURNING id o KeyHolder en JdbcTemplate

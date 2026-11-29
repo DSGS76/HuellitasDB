@@ -1,5 +1,6 @@
 package com.db.huellitasdb.repository;
 
+import com.db.huellitasdb.dto.CuentaAcceso;
 import com.db.huellitasdb.dto.VeterinarioPendiente;
 import com.db.huellitasdb.model.UsuarioSistema;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -29,7 +30,7 @@ public class UsuarioSistemaRepository {
 
     private final RowMapper<UsuarioSistema> mapper = (rs, rowNum) -> new UsuarioSistema(
             rs.getInt("id_usuario"), rs.getString("correo"), rs.getString("password_hash"),
-            rs.getString("rol"), rs.getBoolean("activo"),
+            rs.getString("rol"), rs.getBoolean("activo"), rs.getBoolean("aprobada"),
             rs.getObject("id_adoptante", Integer.class), rs.getObject("id_veterinario", Integer.class));
 
     public UsuarioSistema findByCorreo(String correo) {
@@ -47,12 +48,13 @@ public class UsuarioSistemaRepository {
     /** Inserta la cuenta y devuelve el id generado por la secuencia SERIAL. */
     public int save(UsuarioSistema u) {
         String sql = """
-                INSERT INTO usuario_sistema (correo, password_hash, rol, activo, id_adoptante, id_veterinario)
-                VALUES (:correo, :passwordHash, :rol, :activo, :idAdoptante, :idVeterinario)
+                INSERT INTO usuario_sistema (correo, password_hash, rol, activo, aprobada, id_adoptante, id_veterinario)
+                VALUES (:correo, :passwordHash, :rol, :activo, :aprobada, :idAdoptante, :idVeterinario)
                 """;
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("correo", u.getCorreo()).addValue("passwordHash", u.getPasswordHash())
                 .addValue("rol", u.getRol()).addValue("activo", !Boolean.FALSE.equals(u.getActivo()))
+                .addValue("aprobada", !Boolean.FALSE.equals(u.getAprobada()))
                 .addValue("idAdoptante", u.getIdAdoptante()).addValue("idVeterinario", u.getIdVeterinario());
         KeyHolder keyHolder = new GeneratedKeyHolder();
         namedJdbc.update(sql, params, keyHolder, new String[]{"id_usuario"});
@@ -61,14 +63,14 @@ public class UsuarioSistemaRepository {
 
     // ── Aprobación de veterinarios registrados desde la web ──
 
-    /** Cuentas de veterinario inactivas (esperando aprobación) con los datos del profesional. */
+    /** Cuentas de veterinario sin aprobar, con los datos del profesional. */
     public List<VeterinarioPendiente> findVeterinariosPendientes() {
         String sql = """
                 SELECT u.id_usuario, u.correo, v.id_veterinario, v.documento, v.nombres, v.apellidos,
                        v.tarjeta_profesional, v.telefono
                 FROM   usuario_sistema u
                 JOIN   veterinario v ON v.id_veterinario = u.id_veterinario
-                WHERE  u.rol = 'ROLE_VETERINARIO' AND u.activo = FALSE
+                WHERE  u.rol = 'ROLE_VETERINARIO' AND u.aprobada = FALSE
                 ORDER  BY u.id_usuario
                 """;
         return jdbcTemplate.query(sql, (rs, n) -> new VeterinarioPendiente(
@@ -83,8 +85,29 @@ public class UsuarioSistemaRepository {
         return resultado.isEmpty() ? null : resultado.getFirst();
     }
 
-    public int activar(int idUsuario) {
-        return jdbcTemplate.update("UPDATE usuario_sistema SET activo = TRUE WHERE id_usuario = ?", idUsuario);
+    /** Aprobar un registro: la cuenta queda aprobada y activa a la vez. */
+    public int aprobar(int idUsuario) {
+        return jdbcTemplate.update(
+                "UPDATE usuario_sistema SET aprobada = TRUE, activo = TRUE WHERE id_usuario = ?", idUsuario);
+    }
+
+    /** Desactivar o reactivar el acceso; el CHECK impide activar una cuenta sin aprobar. */
+    public int cambiarActivo(int idUsuario, boolean activo) {
+        return jdbcTemplate.update("UPDATE usuario_sistema SET activo = ? WHERE id_usuario = ?", activo, idUsuario);
+    }
+
+    /** Estado de acceso de las cuentas de adoptantes y veterinarios (para Administración). */
+    public List<CuentaAcceso> findAccesos() {
+        String sql = """
+                SELECT id_usuario, correo, rol, activo, aprobada, id_adoptante, id_veterinario
+                FROM   usuario_sistema
+                WHERE  rol IN ('ROLE_ADOPTANTE', 'ROLE_VETERINARIO')
+                ORDER  BY id_usuario
+                """;
+        return jdbcTemplate.query(sql, (rs, n) -> new CuentaAcceso(
+                rs.getInt("id_usuario"), rs.getString("correo"), rs.getString("rol"),
+                rs.getBoolean("activo"), rs.getBoolean("aprobada"),
+                rs.getObject("id_adoptante", Integer.class), rs.getObject("id_veterinario", Integer.class)));
     }
 
     public int delete(int idUsuario) {

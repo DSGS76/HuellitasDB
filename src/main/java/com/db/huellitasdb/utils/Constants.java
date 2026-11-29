@@ -35,12 +35,14 @@ public final class Constants {
         }
     }
 
-    /** Aprobación de cuentas de veterinario registradas desde la web (coordinador). */
+    /** Cuentas de acceso: aprobación de veterinarios y desactivación de accesos (coordinador). */
     public static final class Cuenta {
         public static final String BASE = Global.API_BASE_PATH + "/cuentas";
         public static final String BY_ID = "/{id}";
         public static final String VETERINARIOS_PENDIENTES = "/veterinarios-pendientes";
         public static final String APROBAR = "/{id}/aprobar";
+        public static final String ACCESOS = "/accesos";
+        public static final String ACCESO = "/{id}/acceso";
 
         private Cuenta() {
         }
