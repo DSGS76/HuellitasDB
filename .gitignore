@@ -31,3 +31,14 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Configuración local y credenciales ###
+.env
+*.env
+
+### Documentación académica del proyecto (no se versiona) ###
+/BD_ProyectoFinal_lineamientos.docx.md
+/Entrega1_HuellitasDB_83.docx.md
+/Entregable 3 Proyecto final.docx.md
+/Taller Proyeto Final 1.md
+/Taller Vistas y DCL Proyecto final.docx.md
