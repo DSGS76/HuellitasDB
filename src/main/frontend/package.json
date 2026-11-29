@@ -1,0 +1,11 @@
+{
+  "name": "huellitasdb-web",
+  "private": true,
+  "description": "Interfaz web de HuellitasDB (TypeScript compilado a src/main/resources/static/js)",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "5.6.3"
+  }
+}
