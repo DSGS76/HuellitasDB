@@ -97,110 +97,11 @@ src/main/java/.../huellitasdb
   exception/                 Errores en formato JSON y mensajes por restricción de la BD
 src/main/frontend/src/       Interfaz web en TypeScript (se compila a src/main/resources/static/js)
 src/main/resources/static/   index.html, estilos y JavaScript compilado
-docs/DEMO_SUSTENTACION.md    Guía de la demostración del rollback
 ```
 
 ## Diagrama entidad-relación
 
-```mermaid
-erDiagram
-    especie ||--o{ animal : "clasifica"
-    especie ||--o{ vacuna : "se aplica a"
-    animal ||--o{ vacuna_aplicada : "recibe"
-    vacuna ||--o{ vacuna_aplicada : "se aplica como"
-    veterinario ||--o{ vacuna_aplicada : "aplica"
-    animal ||--o{ tratamiento : "recibe"
-    veterinario ||--o{ tratamiento : "atiende"
-    adoptante ||--o{ solicitud_adopcion : "presenta"
-    animal ||--o{ solicitud_adopcion : "es solicitado en"
-    adoptante |o--o| usuario_sistema : "tiene cuenta"
-    veterinario |o--o| usuario_sistema : "tiene cuenta"
-
-    especie {
-        SERIAL id_especie PK
-        VARCHAR(50) nombre_especie UK
-    }
-    animal {
-        SERIAL id_animal PK
-        VARCHAR(50) nombre
-        INT id_especie FK
-        VARCHAR(50) raza
-        VARCHAR(12) sexo
-        DATE fecha_nacimiento_aprox
-        DATE fecha_ingreso
-        VARCHAR(20) estado_salud
-        VARCHAR(20) estado_adopcion
-        TEXT descripcion
-        VARCHAR(255) url_foto
-    }
-    adoptante {
-        SERIAL id_adoptante PK
-        VARCHAR(20) documento UK
-        VARCHAR(60) nombres
-        VARCHAR(60) apellidos
-        DATE fecha_nacimiento
-        VARCHAR(15) telefono
-        VARCHAR(100) correo UK
-        VARCHAR(120) direccion
-        VARCHAR(50) ciudad
-        VARCHAR(20) tipo_vivienda
-    }
-    veterinario {
-        SERIAL id_veterinario PK
-        VARCHAR(20) documento UK
-        VARCHAR(60) nombres
-        VARCHAR(60) apellidos
-        VARCHAR(20) tarjeta_profesional UK
-        VARCHAR(15) telefono
-        VARCHAR(100) correo UK
-    }
-    vacuna {
-        SERIAL id_vacuna PK
-        VARCHAR(80) nombre
-        VARCHAR(100) enfermedad_previene
-        INT id_especie FK
-    }
-    vacuna_aplicada {
-        SERIAL id_aplicacion PK
-        INT id_animal FK
-        INT id_vacuna FK
-        INT id_veterinario FK
-        DATE fecha_aplicacion
-        INT numero_dosis
-        DATE fecha_proxima_dosis
-    }
-    tratamiento {
-        SERIAL id_tratamiento PK
-        INT id_animal FK
-        INT id_veterinario FK
-        VARCHAR(150) diagnostico
-        VARCHAR(100) medicamento
-        DATE fecha_inicio
-        DATE fecha_fin
-    }
-    solicitud_adopcion {
-        SERIAL id_solicitud PK
-        INT id_adoptante FK
-        INT id_animal FK
-        DATE fecha_solicitud
-        TEXT motivo
-        VARCHAR(12) estado
-        DATE fecha_respuesta
-        TEXT observacion
-    }
-    usuario_sistema {
-        SERIAL id_usuario PK
-        VARCHAR(100) correo UK
-        VARCHAR(255) password_hash
-        VARCHAR(25) rol
-        BOOLEAN activo
-        BOOLEAN aprobada
-        INT id_adoptante FK, UK
-        INT id_veterinario FK, UK
-    }
-```
-
-También disponible como imagen: [`docs/diagrama-er.png`](docs/diagrama-er.png).
+![Diagrama entidad-relación de HuellitasDB](docs/diagrama-er.png)
 
 **Llaves foráneas:** todas usan `ON UPDATE CASCADE`. Las del historial (animal, vacuna, veterinario, especie, adoptante en `vacuna_aplicada`, `tratamiento`, `solicitud_adopcion`, `animal` y `vacuna`) usan `ON DELETE RESTRICT`: no se puede borrar un registro que tenga historial (RN-19). Las de `usuario_sistema` usan `ON DELETE CASCADE`: la cuenta de acceso no tiene sentido sin su persona y se borra con ella.
 
@@ -330,11 +231,3 @@ Cada funcionalidad se ejecuta en una sola transacción (`@Transactional`): si un
 | R5 · 5+ funcionalidades del dominio | Tabla anterior |
 | R6 · Interfaz que usa la API | Interfaz web en `http://localhost:8080/huellitasdb/`: catálogo, caso de uso de adopción y mensajes de error de la API |
 
-## Demostración y pruebas
-
-- **Rollback a mitad de camino:** [`docs/DEMO_SUSTENTACION.md`](docs/DEMO_SUSTENTACION.md) explica cómo aprobar la solicitud de un animal en estado *Crítico* para que la transacción falle después del primer UPDATE, y cómo comprobar en pgAdmin que no quedó nada a medias. La consola del servidor muestra cada sentencia SQL y el *rollback*.
-- **Pruebas automáticas** (no necesitan PostgreSQL): reglas de adopción, módulo clínico y permisos por rol.
-
-  ```bash
-  ./mvnw test -Dtest="SeguridadRolesTest,AdopcionServiceTest,ClinicaServiceTest"
-  ```
