@@ -2,6 +2,7 @@ package com.db.huellitasdb.security;
 
 import com.db.huellitasdb.config.SecurityConfig;
 import com.db.huellitasdb.controller.AnimalController;
+import com.db.huellitasdb.controller.CuentaController;
 import com.db.huellitasdb.controller.SolicitudAdopcionController;
 import com.db.huellitasdb.dto.CrearSolicitudRequest;
 import com.db.huellitasdb.model.Animal;
@@ -11,6 +12,7 @@ import com.db.huellitasdb.repository.AnimalRepository;
 import com.db.huellitasdb.repository.SolicitudAdopcionRepository;
 import com.db.huellitasdb.service.AdopcionService;
 import com.db.huellitasdb.service.AnimalService;
+import com.db.huellitasdb.service.CuentaService;
 import com.db.huellitasdb.utils.filters.JwtUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * salgan en formato JSON y que la identidad se tome del token y no del JSON.
  * No necesitan PostgreSQL.
  */
-@WebMvcTest(controllers = {AnimalController.class, SolicitudAdopcionController.class})
+@WebMvcTest(controllers = {AnimalController.class, SolicitudAdopcionController.class, CuentaController.class})
 @Import({SecurityConfig.class, JwtUtils.class, UsuarioActual.class})
 @TestPropertySource(properties = {
         "app.jwt.key=bGxhdmUtZGUtcHJ1ZWJhcy1zb2xvLXBhcmEtdGVzdHMtMTIzNDU2Nzg5MA==",
@@ -60,6 +62,7 @@ class SeguridadRolesTest {
     @MockitoBean private AnimalService animalService;
     @MockitoBean private SolicitudAdopcionRepository solicitudRepository;
     @MockitoBean private AdopcionService adopcionService;
+    @MockitoBean private CuentaService cuentaService;
 
     private String tokenAdoptante;
     private String tokenVeterinario;
@@ -155,5 +158,20 @@ class SeguridadRolesTest {
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
         mvc.perform(patch("/api/solicitudes/4/respuesta").header("Authorization", tokenCoordinador)
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+    }
+
+    @Test
+    void soloElCoordinadorApruebaCuentasDeVeterinario() throws Exception {
+        when(cuentaService.veterinariosPendientes()).thenReturn(List.of());
+        mvc.perform(get("/api/cuentas/veterinarios-pendientes")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/cuentas/veterinarios-pendientes").header("Authorization", tokenVeterinario))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/cuentas/3/aprobar").header("Authorization", tokenAdoptante))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/cuentas/veterinarios-pendientes").header("Authorization", tokenCoordinador))
+                .andExpect(status().isOk());
+        mvc.perform(patch("/api/cuentas/3/aprobar").header("Authorization", tokenCoordinador))
+                .andExpect(status().isNoContent());
+        verify(cuentaService).aprobar(3);
     }
 }

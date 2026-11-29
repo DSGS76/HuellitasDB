@@ -81,7 +81,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DisabledException.class)
     public ResponseEntity<ApiError> disabled(DisabledException ex, HttpServletRequest request) {
-        return build(HttpStatus.UNAUTHORIZED, "La cuenta está desactivada", request);
+        return build(HttpStatus.UNAUTHORIZED,
+                "Tu cuenta todavía no está activa. Si te registraste como veterinario, espera a que la coordinación del refugio la apruebe.",
+                request);
     }
 
     @ExceptionHandler(AuthenticationException.class)

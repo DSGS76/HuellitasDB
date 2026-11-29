@@ -2,13 +2,17 @@ package com.db.huellitasdb.service;
 
 import com.db.huellitasdb.dto.LoginRequest;
 import com.db.huellitasdb.dto.LoginResponse;
+import com.db.huellitasdb.dto.MensajeResponse;
 import com.db.huellitasdb.dto.RegistroRequest;
+import com.db.huellitasdb.dto.RegistroVeterinarioRequest;
 import com.db.huellitasdb.dto.SesionUsuario;
 import com.db.huellitasdb.exception.BusinessRuleException;
 import com.db.huellitasdb.model.Adoptante;
 import com.db.huellitasdb.model.UsuarioSistema;
+import com.db.huellitasdb.model.Veterinario;
 import com.db.huellitasdb.repository.AdoptanteRepository;
 import com.db.huellitasdb.repository.UsuarioSistemaRepository;
+import com.db.huellitasdb.repository.VeterinarioRepository;
 import com.db.huellitasdb.security.UsuarioPrincipal;
 import com.db.huellitasdb.utils.Constants;
 import com.db.huellitasdb.utils.filters.JwtUtils;
@@ -22,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.stream.Stream;
 
 /**
- * Inicio de sesión y autoregistro de adoptantes.
+ * Inicio de sesión, autoregistro de adoptantes y solicitud de cuenta de veterinarios.
  *
  * login: AuthenticationManager busca la cuenta (UserDetailsImpl), compara la
  * contraseña con el hash BCrypt y verifica que esté activa; si algo falla lanza
@@ -41,15 +45,17 @@ public class AuthService {
     private final JwtUtils jwtUtils;
     private final AdoptanteRepository adoptanteRepository;
     private final UsuarioSistemaRepository usuarioRepository;
+    private final VeterinarioRepository veterinarioRepository;
 
     public AuthService(AuthenticationManager authenticationManager, PasswordEncoder passwordEncoder,
                        JwtUtils jwtUtils, AdoptanteRepository adoptanteRepository,
-                       UsuarioSistemaRepository usuarioRepository) {
+                       UsuarioSistemaRepository usuarioRepository, VeterinarioRepository veterinarioRepository) {
         this.authenticationManager = authenticationManager;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtils = jwtUtils;
         this.adoptanteRepository = adoptanteRepository;
         this.usuarioRepository = usuarioRepository;
+        this.veterinarioRepository = veterinarioRepository;
     }
 
     public LoginResponse login(LoginRequest request) {
@@ -86,6 +92,36 @@ public class AuthService {
         usuario.setIdUsuario(usuarioRepository.save(usuario));
 
         return respuesta(new UsuarioPrincipal(usuario));
+    }
+
+    /**
+     * Registro público de un veterinario. Crea el veterinario y su cuenta en la
+     * misma transacción, pero la cuenta queda INACTIVA (activo = FALSE): no puede
+     * iniciar sesión hasta que el coordinador la apruebe. Así nadie puede
+     * registrar vacunas o tratamientos solo por crearse una cuenta.
+     */
+    @Transactional
+    public MensajeResponse registrarVeterinario(RegistroVeterinarioRequest r) {
+        if (r == null || Stream.of(r.documento(), r.nombres(), r.apellidos(), r.tarjetaProfesional(), r.telefono(),
+                r.correo(), r.password()).anyMatch(AuthService::esVacio)) {
+            throw new BusinessRuleException("Todos los campos del registro son obligatorios");
+        }
+        if (r.password().length() < LONGITUD_MINIMA_PASSWORD) {
+            throw new BusinessRuleException("La contraseña debe tener al menos " + LONGITUD_MINIMA_PASSWORD + " caracteres");
+        }
+        String correo = r.correo().trim().toLowerCase();
+        if (usuarioRepository.existsByCorreo(correo)) {
+            throw new BusinessRuleException("Ya existe una cuenta con el correo " + correo);
+        }
+
+        Veterinario veterinario = new Veterinario(null, r.documento().trim(), r.nombres().trim(), r.apellidos().trim(),
+                r.tarjetaProfesional().trim().toUpperCase(), r.telefono().trim(), correo);
+        int idVeterinario = veterinarioRepository.save(veterinario);
+
+        usuarioRepository.save(new UsuarioSistema(null, correo, passwordEncoder.encode(r.password()),
+                Constants.Roles.PREFIJO + Constants.Roles.VETERINARIO, false, null, idVeterinario));
+
+        return new MensajeResponse("Recibimos tu solicitud. Podrás ingresar cuando la coordinación del refugio apruebe tu cuenta.");
     }
 
     private LoginResponse respuesta(UsuarioPrincipal principal) {

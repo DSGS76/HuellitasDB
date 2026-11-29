@@ -272,6 +272,11 @@ INSERT INTO usuario_sistema (correo, password_hash, rol, id_adoptante, id_veteri
     ('andres.perez@gmail.com',    '$2a$10$OFgFl.06MxJBYBtvlwA2O.ZU8.u9aWAIwMy4LwvWsHtVKY83MM6x2', 'ROLE_ADOPTANTE',   2,    NULL),
     ('felipe.moreno@gmail.com',   '$2a$10$OFgFl.06MxJBYBtvlwA2O.ZU8.u9aWAIwMy4LwvWsHtVKY83MM6x2', 'ROLE_ADOPTANTE',   6,    NULL);
 
+-- Veterinaria que se registró desde la web y espera la aprobación del
+-- coordinador: su cuenta está inactiva y todavía no puede iniciar sesión.
+INSERT INTO usuario_sistema (correo, password_hash, rol, activo, id_veterinario) VALUES
+    ('p.gomez@huellitas.co',      '$2a$10$OFgFl.06MxJBYBtvlwA2O.ZU8.u9aWAIwMy4LwvWsHtVKY83MM6x2', 'ROLE_VETERINARIO', FALSE, 5);
+
 -- =====================================================================
 -- 5. RESTRICCIONES CON NOMBRE (diccionario de datos)
 -- =====================================================================
@@ -683,9 +688,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE
        vacuna_aplicada, tratamiento,
        adoptante, solicitud_adopcion        TO huellitas_app;
 
--- Credenciales: la app consulta, registra y actualiza cuentas, pero no
--- las borra (una cuenta se desactiva con activo = FALSE).
-GRANT SELECT, INSERT, UPDATE ON usuario_sistema TO huellitas_app;
+-- Credenciales: la app consulta, registra y actualiza cuentas (aprobar a un
+-- veterinario pone activo = TRUE). DELETE solo se usa para rechazar un
+-- registro de veterinario que nunca fue aprobado.
+GRANT SELECT, INSERT, UPDATE, DELETE ON usuario_sistema TO huellitas_app;
 
 -- Necesario para INSERT ... RETURNING id o KeyHolder en JdbcTemplate
 GRANT USAGE ON SEQUENCE especie_id_especie_seq,

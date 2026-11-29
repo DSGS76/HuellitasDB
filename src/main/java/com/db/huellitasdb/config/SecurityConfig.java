@@ -74,7 +74,8 @@ public class SecurityConfig {
                         // 1. Públicos (visitante sin token)
                         .requestMatchers(HttpMethod.POST,
                                 Constants.Auth.BASE + Constants.Auth.LOGIN,
-                                Constants.Auth.BASE + Constants.Auth.REGISTRO).permitAll()
+                                Constants.Auth.BASE + Constants.Auth.REGISTRO,
+                                Constants.Auth.BASE + Constants.Auth.REGISTRO_VETERINARIO).permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 Constants.Especie.BASE + "/**",
                                 Constants.Animal.BASE + Constants.Animal.DISPONIBLES,

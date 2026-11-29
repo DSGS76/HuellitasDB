@@ -28,9 +28,21 @@ public final class Constants {
         public static final String BASE = Global.API_BASE_PATH + "/auth";
         public static final String LOGIN = "/login";
         public static final String REGISTRO = "/registro";
+        public static final String REGISTRO_VETERINARIO = "/registro-veterinario";
         public static final String YO = "/yo";
 
         private Auth() {
+        }
+    }
+
+    /** Aprobación de cuentas de veterinario registradas desde la web (coordinador). */
+    public static final class Cuenta {
+        public static final String BASE = Global.API_BASE_PATH + "/cuentas";
+        public static final String BY_ID = "/{id}";
+        public static final String VETERINARIOS_PENDIENTES = "/veterinarios-pendientes";
+        public static final String APROBAR = "/{id}/aprobar";
+
+        private Cuenta() {
         }
     }
 

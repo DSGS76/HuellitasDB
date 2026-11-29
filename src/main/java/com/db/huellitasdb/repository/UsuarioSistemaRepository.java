@@ -1,5 +1,6 @@
 package com.db.huellitasdb.repository;
 
+import com.db.huellitasdb.dto.VeterinarioPendiente;
 import com.db.huellitasdb.model.UsuarioSistema;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -46,15 +47,47 @@ public class UsuarioSistemaRepository {
     /** Inserta la cuenta y devuelve el id generado por la secuencia SERIAL. */
     public int save(UsuarioSistema u) {
         String sql = """
-                INSERT INTO usuario_sistema (correo, password_hash, rol, id_adoptante, id_veterinario)
-                VALUES (:correo, :passwordHash, :rol, :idAdoptante, :idVeterinario)
+                INSERT INTO usuario_sistema (correo, password_hash, rol, activo, id_adoptante, id_veterinario)
+                VALUES (:correo, :passwordHash, :rol, :activo, :idAdoptante, :idVeterinario)
                 """;
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("correo", u.getCorreo()).addValue("passwordHash", u.getPasswordHash())
-                .addValue("rol", u.getRol()).addValue("idAdoptante", u.getIdAdoptante())
-                .addValue("idVeterinario", u.getIdVeterinario());
+                .addValue("rol", u.getRol()).addValue("activo", !Boolean.FALSE.equals(u.getActivo()))
+                .addValue("idAdoptante", u.getIdAdoptante()).addValue("idVeterinario", u.getIdVeterinario());
         KeyHolder keyHolder = new GeneratedKeyHolder();
         namedJdbc.update(sql, params, keyHolder, new String[]{"id_usuario"});
         return keyHolder.getKey().intValue();
+    }
+
+    // ── Aprobación de veterinarios registrados desde la web ──
+
+    /** Cuentas de veterinario inactivas (esperando aprobación) con los datos del profesional. */
+    public List<VeterinarioPendiente> findVeterinariosPendientes() {
+        String sql = """
+                SELECT u.id_usuario, u.correo, v.id_veterinario, v.documento, v.nombres, v.apellidos,
+                       v.tarjeta_profesional, v.telefono
+                FROM   usuario_sistema u
+                JOIN   veterinario v ON v.id_veterinario = u.id_veterinario
+                WHERE  u.rol = 'ROLE_VETERINARIO' AND u.activo = FALSE
+                ORDER  BY u.id_usuario
+                """;
+        return jdbcTemplate.query(sql, (rs, n) -> new VeterinarioPendiente(
+                rs.getInt("id_usuario"), rs.getString("correo"), rs.getInt("id_veterinario"),
+                rs.getString("documento"), rs.getString("nombres"), rs.getString("apellidos"),
+                rs.getString("tarjeta_profesional"), rs.getString("telefono")));
+    }
+
+    public UsuarioSistema findById(int idUsuario) {
+        List<UsuarioSistema> resultado = jdbcTemplate.query(
+                "SELECT * FROM usuario_sistema WHERE id_usuario = ?", mapper, idUsuario);
+        return resultado.isEmpty() ? null : resultado.getFirst();
+    }
+
+    public int activar(int idUsuario) {
+        return jdbcTemplate.update("UPDATE usuario_sistema SET activo = TRUE WHERE id_usuario = ?", idUsuario);
+    }
+
+    public int delete(int idUsuario) {
+        return jdbcTemplate.update("DELETE FROM usuario_sistema WHERE id_usuario = ?", idUsuario);
     }
 }

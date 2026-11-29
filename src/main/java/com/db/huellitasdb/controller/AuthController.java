@@ -2,7 +2,9 @@ package com.db.huellitasdb.controller;
 
 import com.db.huellitasdb.dto.LoginRequest;
 import com.db.huellitasdb.dto.LoginResponse;
+import com.db.huellitasdb.dto.MensajeResponse;
 import com.db.huellitasdb.dto.RegistroRequest;
+import com.db.huellitasdb.dto.RegistroVeterinarioRequest;
 import com.db.huellitasdb.dto.SesionUsuario;
 import com.db.huellitasdb.security.UsuarioPrincipal;
 import com.db.huellitasdb.service.AuthService;
@@ -39,6 +41,12 @@ public class AuthController {
     @PostMapping(Constants.Auth.REGISTRO)
     public ResponseEntity<LoginResponse> registro(@RequestBody RegistroRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.registrar(request));
+    }
+
+    /** Un veterinario solicita su cuenta; queda inactiva hasta que el coordinador la apruebe. */
+    @PostMapping(Constants.Auth.REGISTRO_VETERINARIO)
+    public ResponseEntity<MensajeResponse> registroVeterinario(@RequestBody RegistroVeterinarioRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.registrarVeterinario(request));
     }
 
     @GetMapping(Constants.Auth.YO)
