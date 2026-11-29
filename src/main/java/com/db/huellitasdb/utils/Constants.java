@@ -23,6 +23,32 @@ public final class Constants {
         }
     }
 
+    /** Endpoints de autenticación (login, registro de adoptantes y sesión actual). */
+    public static final class Auth {
+        public static final String BASE = Global.API_BASE_PATH + "/auth";
+        public static final String LOGIN = "/login";
+        public static final String REGISTRO = "/registro";
+        public static final String YO = "/yo";
+
+        private Auth() {
+        }
+    }
+
+    /**
+     * Roles de la aplicación tal como se guardan en usuario_sistema.rol.
+     * Spring Security los compara con hasRole("ADOPTANTE"), que agrega el prefijo ROLE_.
+     */
+    public static final class Roles {
+        public static final String ADOPTANTE = "ADOPTANTE";
+        public static final String VETERINARIO = "VETERINARIO";
+        public static final String COORDINADOR = "COORDINADOR";
+        public static final String REPORTES = "REPORTES";
+        public static final String PREFIJO = "ROLE_";
+
+        private Roles() {
+        }
+    }
+
     /** Endpoints del recurso especie. */
     public static final class Especie {
         public static final String BASE = Global.API_BASE_PATH + "/especies";

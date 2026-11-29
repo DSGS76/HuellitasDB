@@ -1,70 +1,82 @@
 package com.db.huellitasdb.utils.filters;
 
+import com.db.huellitasdb.security.UsuarioPrincipal;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.security.Key;
+import javax.crypto.SecretKey;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Date;
-import java.util.function.Function;
 
+/**
+ * Genera y valida los tokens JWT firmados con HMAC-SHA256.
+ *
+ * app.jwt.key: clave secreta en Base64 (mínimo 32 bytes), leída de JWT_KEY en .env.
+ * app.jwt.time: días de validez del token.
+ *
+ * El token lleva el correo como "subject" y, como datos informativos, el rol y el
+ * id del adoptante o veterinario. La autorización no confía en esos datos: el
+ * filtro vuelve a cargar la cuenta desde la base de datos en cada petición.
+ */
 @Component
 @Slf4j
 public class JwtUtils {
 
-    @Value("${app.jwt.key}")
-    private String secret;
+    private final SecretKey key;
+    private final Duration validez;
 
-    @Value("${app.jwt.time}")
-    private long maxTime;
+    public JwtUtils(@Value("${app.jwt.key}") String secret, @Value("${app.jwt.time}") long dias) {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException("Falta la variable JWT_KEY (clave Base64 de al menos 32 bytes) en .env");
+        }
+        byte[] keyBytes = Decoders.BASE64.decode(secret.trim());
+        if (keyBytes.length < 32) {
+            throw new IllegalStateException("JWT_KEY debe tener al menos 32 bytes (256 bits) en Base64");
+        }
+        this.key = Keys.hmacShaKeyFor(keyBytes);
+        this.validez = Duration.ofDays(dias);
+    }
 
-    public String generateToken(String username) {
+    public String generateToken(UsuarioPrincipal usuario) {
+        Instant ahora = Instant.now();
         return Jwts.builder()
-                .setSubject(username)
-                .setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(System.currentTimeMillis() + Duration.ofDays(maxTime).toMillis()))
-                .signWith(getKey(), SignatureAlgorithm.HS256)
+                .subject(usuario.getUsername())
+                .claim("rol", usuario.getRol())
+                .claim("idAdoptante", usuario.getIdAdoptante())
+                .claim("idVeterinario", usuario.getIdVeterinario())
+                .issuedAt(Date.from(ahora))
+                .expiration(Date.from(ahora.plus(validez)))
+                .signWith(key)
                 .compact();
     }
 
+    /** Falso si la firma no coincide, el token está mal formado o ya expiró. */
     public boolean validateToken(String token) {
-        try{
-            Jwts.parser().setSigningKey(getKey()).build().parseClaimsJws(token).getBody();
+        try {
+            getClaimsFromToken(token);
             return true;
-        }catch (Exception e){
-            e.printStackTrace();
+        } catch (JwtException | IllegalArgumentException e) {
+            log.debug("Token JWT rechazado: {}", e.getMessage());
             return false;
         }
     }
 
-    public <T> T getClaim(String token, Function<Claims, T> claimsResolver) {
-        Claims claims = getClaimsFromToken(token);
-        return claimsResolver.apply(claims);
-    }
-
     public String getUsername(String token) {
-        return getClaim(token, Claims::getSubject);
+        return getClaimsFromToken(token).getSubject();
     }
 
-    public Claims getClaimsFromToken(String token) {
-        return Jwts.parser()
-                .setSigningKey(getKey())
-                .build().parseClaimsJws(token).getBody();
+    public long getValidezSegundos() {
+        return validez.toSeconds();
     }
 
-    public Key getKey() {
-        if (secret == null || secret.isEmpty()) {
-            log.error("Secret is null or empty");
-        }
-        log.info(secret);
-        byte[] keyBytes = Decoders.BASE64.decode(secret);
-        return Keys.hmacShaKeyFor(keyBytes);
+    private Claims getClaimsFromToken(String token) {
+        return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
     }
-
 }

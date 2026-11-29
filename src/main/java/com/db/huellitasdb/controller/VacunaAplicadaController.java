@@ -3,6 +3,7 @@ package com.db.huellitasdb.controller;
 import com.db.huellitasdb.exception.ResourceNotFoundException;
 import com.db.huellitasdb.model.VacunaAplicada;
 import com.db.huellitasdb.repository.VacunaAplicadaRepository;
+import com.db.huellitasdb.security.UsuarioActual;
 import com.db.huellitasdb.service.ClinicaService;
 import com.db.huellitasdb.utils.Constants;
 import org.springframework.http.HttpStatus;
@@ -22,10 +23,13 @@ import java.util.List;
 public class VacunaAplicadaController {
     private final VacunaAplicadaRepository repository;
     private final ClinicaService clinicaService;
+    private final UsuarioActual usuarioActual;
 
-    public VacunaAplicadaController(VacunaAplicadaRepository repository, ClinicaService clinicaService) {
+    public VacunaAplicadaController(VacunaAplicadaRepository repository, ClinicaService clinicaService,
+                                    UsuarioActual usuarioActual) {
         this.repository = repository;
         this.clinicaService = clinicaService;
+        this.usuarioActual = usuarioActual;
     }
 
     @GetMapping
@@ -45,14 +49,19 @@ public class VacunaAplicadaController {
         return repository.findByAnimal(idAnimal);
     }
 
-    /** RF-13 + RN-16: registra la dosis solo si la vacuna corresponde a la especie. */
+    /**
+     * RF-13 + RN-16: registra la dosis solo si la vacuna corresponde a la especie.
+     * El veterinario responsable es siempre el del token (no se puede firmar a nombre de otro).
+     */
     @PostMapping
     public ResponseEntity<VacunaAplicada> crear(@RequestBody VacunaAplicada aplicacion) {
+        aplicacion.setIdVeterinario(usuarioActual.idVeterinario());
         return ResponseEntity.status(HttpStatus.CREATED).body(clinicaService.registrarVacuna(aplicacion));
     }
 
     @PutMapping(Constants.VacunaAplicada.BY_ID)
     public VacunaAplicada actualizar(@PathVariable int id, @RequestBody VacunaAplicada aplicacion) {
+        aplicacion.setIdVeterinario(usuarioActual.idVeterinario());
         return clinicaService.actualizarVacuna(id, aplicacion);
     }
 

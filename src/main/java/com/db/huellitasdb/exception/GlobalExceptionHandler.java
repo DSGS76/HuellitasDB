@@ -2,7 +2,12 @@ package com.db.huellitasdb.exception;
 
 import com.db.huellitasdb.dto.ApiError;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -10,6 +15,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 
 /**
@@ -39,6 +45,45 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ApiError> badRequest(Exception ex, HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, "La petición contiene datos ausentes o con un formato inválido", request);
+    }
+
+    /** Login fallido: correo inexistente o contraseña incorrecta (mismo mensaje para no revelar cuál). */
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ApiError> badCredentials(BadCredentialsException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNAUTHORIZED, "Correo o contraseña incorrectos", request);
+    }
+
+    @ExceptionHandler(DisabledException.class)
+    public ResponseEntity<ApiError> disabled(DisabledException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNAUTHORIZED, "La cuenta está desactivada", request);
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiError> authentication(AuthenticationException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNAUTHORIZED, "No fue posible autenticar al usuario", request);
+    }
+
+    /** Un adoptante que intenta ver o modificar datos de otro (validado con UsuarioActual). */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> accessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        return build(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
+    /**
+     * Cualquier otro error de acceso a datos. Si PostgreSQL rechazó la sentencia
+     * por permisos del usuario de conexión (SQLSTATE 42501, insufficient_privilege),
+     * se responde 403 con un mensaje claro en lugar de un 500 genérico.
+     */
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<ApiError> dataAccess(DataAccessException ex, HttpServletRequest request) {
+        Throwable causa = ex.getMostSpecificCause();
+        if (causa instanceof SQLException sql && "42501".equals(sql.getSQLState())) {
+            return build(HttpStatus.FORBIDDEN,
+                    "La base de datos rechazó la operación: el usuario de conexión no tiene permiso ("
+                            + sql.getMessage() + ")", request);
+        }
+        return build(HttpStatus.INTERNAL_SERVER_ERROR,
+                "Error al acceder a la base de datos: " + causa.getMessage(), request);
     }
 
     private ResponseEntity<ApiError> build(HttpStatus status, String mensaje, HttpServletRequest request) {

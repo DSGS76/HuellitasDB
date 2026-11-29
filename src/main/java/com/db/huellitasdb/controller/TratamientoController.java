@@ -4,6 +4,7 @@ import com.db.huellitasdb.dto.FinalizarTratamientoRequest;
 import com.db.huellitasdb.exception.ResourceNotFoundException;
 import com.db.huellitasdb.model.Tratamiento;
 import com.db.huellitasdb.repository.TratamientoRepository;
+import com.db.huellitasdb.security.UsuarioActual;
 import com.db.huellitasdb.service.ClinicaService;
 import com.db.huellitasdb.utils.Constants;
 import org.springframework.http.HttpStatus;
@@ -23,10 +24,13 @@ import java.util.List;
 public class TratamientoController {
     private final TratamientoRepository repository;
     private final ClinicaService clinicaService;
+    private final UsuarioActual usuarioActual;
 
-    public TratamientoController(TratamientoRepository repository, ClinicaService clinicaService) {
+    public TratamientoController(TratamientoRepository repository, ClinicaService clinicaService,
+                                 UsuarioActual usuarioActual) {
         this.repository = repository;
         this.clinicaService = clinicaService;
+        this.usuarioActual = usuarioActual;
     }
 
     @GetMapping
@@ -46,14 +50,19 @@ public class TratamientoController {
         return repository.findByAnimal(idAnimal);
     }
 
-    /** RF-14: registra el tratamiento y actualiza el estado de salud en una transacción. */
+    /**
+     * RF-14: registra el tratamiento y actualiza el estado de salud en una transacción.
+     * El veterinario responsable es siempre el del token.
+     */
     @PostMapping
     public ResponseEntity<Tratamiento> crear(@RequestBody Tratamiento tratamiento) {
+        tratamiento.setIdVeterinario(usuarioActual.idVeterinario());
         return ResponseEntity.status(HttpStatus.CREATED).body(clinicaService.registrarTratamiento(tratamiento));
     }
 
     @PutMapping(Constants.Tratamiento.BY_ID)
     public Tratamiento actualizar(@PathVariable int id, @RequestBody Tratamiento tratamiento) {
+        tratamiento.setIdVeterinario(usuarioActual.idVeterinario());
         if (repository.update(id, tratamiento) == 0) {
             throw new ResourceNotFoundException("No existe el tratamiento con id " + id);
         }
