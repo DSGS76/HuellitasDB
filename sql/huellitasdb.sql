@@ -331,6 +331,14 @@ ALTER TABLE animal ADD CONSTRAINT chk_animal_ingreso_no_futuro
     CHECK (fecha_ingreso <= CURRENT_DATE);
 ALTER TABLE animal ADD CONSTRAINT chk_animal_url_foto
     CHECK (url_foto ~* '^https?://');
+-- Regla de negocio: un animal en estado de salud Crítico no puede ser
+-- adoptado (y uno ya adoptado no puede quedar registrado como Crítico,
+-- porque el refugio no hace seguimiento después de la adopción).
+-- La valida la base de datos, no la API: al aprobar una solicitud de un
+-- animal Crítico, el UPDATE de la solicitud se ejecuta, el UPDATE del
+-- animal viola este CHECK y PostgreSQL revierte toda la transacción.
+ALTER TABLE animal ADD CONSTRAINT chk_animal_critico_no_adoptado
+    CHECK (NOT (estado_salud = 'Crítico' AND estado_adopcion = 'Adoptado'));
 
 -- Tabla vacuna
 ALTER TABLE vacuna RENAME CONSTRAINT vacuna_pkey TO pk_vacuna;

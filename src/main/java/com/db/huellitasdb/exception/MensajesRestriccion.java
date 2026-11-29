@@ -42,6 +42,7 @@ final class MensajesRestriccion {
             Map.entry("chk_animal_nacimiento_ingreso", "La fecha de nacimiento no puede ser posterior a la fecha de ingreso"),
             Map.entry("chk_animal_ingreso_no_futuro", "La fecha de ingreso no puede ser una fecha futura"),
             Map.entry("chk_animal_url_foto", "El enlace de la foto debe empezar por http:// o https://"),
+            Map.entry("chk_animal_critico_no_adoptado", "Un animal en estado de salud Crítico no puede ser adoptado (ni un animal adoptado quedar como Crítico). No se guardó ningún cambio"),
             // vacuna y vacuna aplicada
             Map.entry("uq_vacuna_nombre_especie", "Ya existe una vacuna con ese nombre para esa especie"),
             Map.entry("chk_vacuna_aplicada_dosis_positiva", "El número de dosis debe ser mayor que cero"),
