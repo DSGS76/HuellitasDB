@@ -39,13 +39,6 @@ build/
 /requests/verify-endpoints.ps1
 /requests/verify-output.txt
 
-### Documentación académica del proyecto (no se versiona) ###
-/BD_ProyectoFinal_lineamientos.docx.md
-/Entrega1_HuellitasDB_83.docx.md
-/Entregable 3 Proyecto final.docx.md
-/Taller Proyeto Final 1.md
-/Taller Vistas y DCL Proyecto final.docx.md
-
 ### Herramientas de la interfaz (frontend-maven-plugin) ###
 /src/main/frontend/node/
 /src/main/frontend/node_modules/
