@@ -7,7 +7,7 @@
 import { api, sesion } from "../api.js";
 import { mostrar, parametroConsulta } from "../enrutador.js";
 import type { Adoptante, FichaAnimal, SolicitudAdopcion } from "../tipos.js";
-import { alerta, aviso, confirmar, dialogo, encabezado, enlace, estado, fecha, formulario, h, placa, vacio } from "../ui.js";
+import { alerta, aviso, confirmar, dialogo, encabezado, enlace, estado, fecha, formulario, h, placa, vacio, PATRON_TELEFONO, PATRON_CORREO, CORREO_INVALIDO } from "../ui.js";
 
 export async function vistaMisSolicitudes(): Promise<Node> {
   const idAdoptante = sesion()?.idAdoptante;
@@ -114,8 +114,8 @@ export async function vistaMiPerfil(): Promise<Node> {
     [
       { nombre: "nombres", etiqueta: "Nombres", requerido: true },
       { nombre: "apellidos", etiqueta: "Apellidos", requerido: true },
-      { nombre: "telefono", etiqueta: "Teléfono", tipo: "tel", requerido: true, mono: true },
-      { nombre: "correo", etiqueta: "Correo de contacto", tipo: "email", requerido: true, ayuda: "Para iniciar sesión se sigue usando el correo con el que te registraste." },
+      { nombre: "telefono", etiqueta: "Teléfono", tipo: "tel", requerido: true, mono: true, patron: PATRON_TELEFONO, mensajeInvalido: "El teléfono debe tener solo números, entre 7 y 15 dígitos" },
+      { nombre: "correo", etiqueta: "Correo de contacto", tipo: "email", requerido: true, patron: PATRON_CORREO, mensajeInvalido: CORREO_INVALIDO, ayuda: "Para iniciar sesión se sigue usando el correo con el que te registraste." },
       { nombre: "direccion", etiqueta: "Dirección", requerido: true },
       { nombre: "ciudad", etiqueta: "Ciudad", requerido: true },
       {

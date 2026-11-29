@@ -3,7 +3,7 @@
  * Todo el texto que viene de la base de datos se inserta con textContent, nunca
  * como HTML, para que un nombre o una descripción no puedan inyectar código.
  */
-import { ErrorApi, mensajeDe } from "./api.js";
+import { mensajeDe } from "./api.js";
 export function h(etiqueta, atributos = {}, ...hijos) {
     const el = document.createElement(etiqueta);
     for (const [clave, valor] of Object.entries(atributos)) {
@@ -116,10 +116,9 @@ export function cargando(texto = "Cargando…") {
 export function vacio(titulo, detalle, accion) {
     return h("div", { class: "vacio" }, h("p", { class: "vacio-titulo" }, titulo), detalle && h("p", {}, detalle), accion);
 }
-/** Muestra el mensaje exacto de la API (R6) con el código HTTP como referencia. */
+/** Muestra al usuario el mensaje exacto que devuelve la API (R6). */
 export function alerta(error) {
-    const codigo = error instanceof ErrorApi && error.estado > 0 ? error.estado : null;
-    return h("div", { class: "alerta", role: "alert" }, h("p", { class: "alerta-mensaje" }, mensajeDe(error)), codigo && h("p", { class: "alerta-codigo dato-mono" }, `HTTP ${codigo}`));
+    return h("div", { class: "alerta", role: "alert" }, h("p", { class: "alerta-mensaje" }, mensajeDe(error)));
 }
 // ── Avisos breves (toast) ───────────────────────────────────────────────────
 export function aviso(texto, tipo = "exito") {
@@ -169,10 +168,8 @@ export function formulario(campos, valores, opciones) {
     form.addEventListener("submit", async (evento) => {
         evento.preventDefault();
         zonaError.replaceChildren();
-        if (!form.checkValidity()) {
-            form.reportValidity();
+        if (!validarCampos(form, campos))
             return;
-        }
         const datos = {};
         for (const c of campos) {
             const control = form.elements.namedItem(c.nombre);
@@ -213,10 +210,87 @@ function campoFormulario(c, valor) {
         control = h("select", comunes, h("option", { value: "" }, c.requerido ? "Selecciona una opción" : "Sin especificar"), (c.opciones ?? []).map((o) => h("option", { value: o.valor, selected: o.valor === texto }, o.etiqueta)));
     }
     else {
-        control = h("input", { ...comunes, type: c.tipo ?? "text", value: texto, min: c.min, max: c.max });
+        control = h("input", {
+            ...comunes,
+            type: c.tipo ?? "text",
+            value: texto,
+            min: c.min,
+            max: c.max,
+            minlength: c.longitudMinima,
+            pattern: c.patron,
+            inputmode: c.patron === PATRON_TELEFONO ? "numeric" : undefined,
+        });
     }
-    return h("div", { class: c.ancho === "completo" || c.tipo === "textarea" ? "campo campo-completo" : "campo" }, h("label", { for: id }, c.etiqueta, c.requerido ? "" : h("span", { class: "opcional" }, " (opcional)")), control, c.ayuda && h("p", { class: "ayuda", id: `${id}-ayuda` }, c.ayuda));
+    // Al corregir el dato desaparece el mensaje de error de ese campo.
+    control.addEventListener("input", () => limpiarError(control));
+    control.addEventListener("change", () => limpiarError(control));
+    return h("div", { class: c.ancho === "completo" || c.tipo === "textarea" ? "campo campo-completo" : "campo" }, h("label", { for: id }, c.etiqueta, c.requerido ? "" : h("span", { class: "opcional" }, " (opcional)")), control, c.ayuda && h("p", { class: "ayuda", id: `${id}-ayuda` }, c.ayuda), h("p", { class: "error-campo", id: `${id}-error`, hidden: true }));
 }
+/** Mensaje específico para el dato inválido: qué campo falla y cómo corregirlo. */
+function mensajeCampo(c, control) {
+    if (control.validity.valueMissing)
+        return `Completa el campo "${c.etiqueta}"`;
+    if (c.mensajeInvalido)
+        return c.mensajeInvalido;
+    if (control.validity.typeMismatch && c.tipo === "email")
+        return "Escribe un correo válido, por ejemplo nombre@dominio.com";
+    if (control.validity.typeMismatch && c.tipo === "url")
+        return "Escribe un enlace completo que empiece por http:// o https://";
+    if (control.validity.tooShort)
+        return `"${c.etiqueta}" debe tener al menos ${c.longitudMinima} caracteres`;
+    if (control.validity.rangeUnderflow)
+        return `"${c.etiqueta}" debe ser como mínimo ${c.min}`;
+    if (control.validity.rangeOverflow)
+        return `"${c.etiqueta}" debe ser como máximo ${c.max}`;
+    return control.validationMessage;
+}
+function mostrarError(control, mensaje) {
+    const error = document.getElementById(`${control.id}-error`);
+    if (!error)
+        return;
+    error.textContent = mensaje;
+    error.hidden = false;
+    control.setAttribute("aria-invalid", "true");
+    const descripciones = (control.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean);
+    if (!descripciones.includes(error.id))
+        control.setAttribute("aria-describedby", [...descripciones, error.id].join(" "));
+}
+function limpiarError(control) {
+    const error = document.getElementById(`${control.id}-error`);
+    if (error)
+        error.hidden = true;
+    control.removeAttribute("aria-invalid");
+}
+/** Valida en el navegador antes de llamar a la API; devuelve false si algún campo falla. */
+function validarCampos(form, campos) {
+    let primero = null;
+    for (const c of campos) {
+        const control = form.elements.namedItem(c.nombre);
+        if (!control)
+            continue;
+        if (control.checkValidity()) {
+            limpiarError(control);
+        }
+        else {
+            mostrarError(control, mensajeCampo(c, control));
+            primero ?? (primero = control);
+        }
+    }
+    primero?.focus();
+    return primero === null;
+}
+/** Fecha de hoy menos N años, en formato AAAA-MM-DD (para el max de un input date). */
+export function haceAnios(anios) {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() - anios);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+/** Mismas reglas que los CHECK de la base de datos, para avisar antes de enviar. */
+export const PATRON_TELEFONO = "[0-9]{7,15}";
+export const PATRON_URL = "https?://.+";
+export const PATRON_CORREO = String.raw `[^@\s]+@[^@\s]+\.[^@\s]+`;
+export const PATRON_CLAVE = ".{8,}";
+export const CORREO_INVALIDO = "Escribe un correo válido, por ejemplo nombre@dominio.com";
 export function tabla(columnas, filas, acciones) {
     const encabezados = [...columnas.map((c) => h("th", { scope: "col", class: c.clase }, c.titulo))];
     if (acciones)

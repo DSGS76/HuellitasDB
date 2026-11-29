@@ -37,8 +37,13 @@ function pintarTitular(destino, animales, filtrado) {
     const total = animales.length;
     const masAntiguo = [...animales].sort((a, b) => a.fechaIngreso.localeCompare(b.fechaIngreso))[0];
     const frase = total === 0 ? "Ningún animal disponible" : total === 1 ? "Un animal espera un hogar" : `${total} animales esperan un hogar`;
-    destino.replaceChildren(h("h1", { tabindex: "-1" }, filtrado && total > 0 ? `${frase} con estos filtros` : frase), masAntiguo &&
-        h("p", { class: "catalogo-espera" }, h("a", { href: `#/animal/${masAntiguo.idAnimal}` }, masAntiguo.nombre), ` lleva ${diasDesde(masAntiguo.fechaIngreso)} días en el refugio. Cada ficha muestra su salud y sus vacunas antes de que vengas a conocerlo.`));
+    const titulo = h("h1", { tabindex: "-1" }, filtrado && total > 0 ? `${frase} con estos filtros` : frase);
+    // Sin animales no hay a quién nombrar: solo se muestra el título (la caja vacía explica qué hacer).
+    if (!masAntiguo) {
+        destino.replaceChildren(titulo);
+        return;
+    }
+    destino.replaceChildren(titulo, h("p", { class: "catalogo-espera" }, h("a", { href: `#/animal/${masAntiguo.idAnimal}` }, masAntiguo.nombre), ` lleva ${diasDesde(masAntiguo.fechaIngreso)} días en el refugio. Cada ficha muestra su salud y sus vacunas antes de que vengas a conocerlo.`));
 }
 function barraFiltros(especies, alCambiar) {
     const especie = h("select", { id: "filtro-especie", name: "idEspecie", class: "control" }, h("option", { value: "" }, "Todas"), especies.map((e) => h("option", { value: String(e.idEspecie), selected: filtros.idEspecie === String(e.idEspecie) }, e.nombreEspecie)));

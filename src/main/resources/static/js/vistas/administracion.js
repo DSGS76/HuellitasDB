@@ -6,7 +6,7 @@
  */
 import { api } from "../api.js";
 import { ir, mostrar } from "../enrutador.js";
-import { alerta, aviso, confirmar, dialogo, encabezado, estado, fecha, formulario, h, icono, placa, tabla, vacio } from "../ui.js";
+import { alerta, aviso, confirmar, dialogo, encabezado, estado, fecha, formulario, h, icono, placa, tabla, vacio, haceAnios, PATRON_TELEFONO, PATRON_URL, PATRON_CORREO, CORREO_INVALIDO } from "../ui.js";
 const opciones = (valores) => valores.map((v) => ({ valor: v, etiqueta: v }));
 const texto = (v) => (v === null || v === undefined ? "" : String(v));
 const mono = (v) => h("span", { class: "dato-mono" }, texto(v));
@@ -25,11 +25,11 @@ const ENTIDADES = [
             { nombre: "idEspecie", etiqueta: "Especie", tipo: "select", requerido: true, numerico: true, opciones: especies },
             { nombre: "raza", etiqueta: "Raza" },
             { nombre: "sexo", etiqueta: "Sexo", tipo: "select", requerido: true, opciones: opciones(["Macho", "Hembra", "Desconocido"]) },
-            { nombre: "fechaNacimientoAprox", etiqueta: "Nacimiento aproximado", tipo: "date", ayuda: "No puede ser posterior al ingreso." },
-            { nombre: "fechaIngreso", etiqueta: "Fecha de ingreso", tipo: "date", requerido: true },
+            { nombre: "fechaNacimientoAprox", etiqueta: "Nacimiento aproximado", tipo: "date", ayuda: "No puede ser posterior al ingreso.", max: haceAnios(0), mensajeInvalido: "La fecha de nacimiento no puede ser futura" },
+            { nombre: "fechaIngreso", etiqueta: "Fecha de ingreso", tipo: "date", requerido: true, max: haceAnios(0), mensajeInvalido: "La fecha de ingreso no puede ser futura" },
             { nombre: "estadoSalud", etiqueta: "Estado de salud", tipo: "select", requerido: true, opciones: opciones(["Sano", "En tratamiento", "En recuperación", "Crítico"]) },
             { nombre: "estadoAdopcion", etiqueta: "Estado de adopción", tipo: "select", requerido: true, opciones: opciones(["Disponible", "En proceso", "Adoptado", "No disponible"]) },
-            { nombre: "urlFoto", etiqueta: "Enlace a la foto", tipo: "url", ancho: "completo", ayuda: "Debe empezar por http:// o https://" },
+            { nombre: "urlFoto", etiqueta: "Enlace a la foto", tipo: "url", ancho: "completo", ayuda: "Debe empezar por http:// o https://", patron: PATRON_URL, mensajeInvalido: "El enlace de la foto debe empezar por http:// o https://" },
             { nombre: "descripcion", etiqueta: "Descripción para el catálogo", tipo: "textarea" },
         ],
         columnas: (especies) => [
@@ -70,8 +70,8 @@ const ENTIDADES = [
             { nombre: "apellidos", etiqueta: "Apellidos", requerido: true },
             { nombre: "documento", etiqueta: "Documento", requerido: true, mono: true },
             { nombre: "tarjetaProfesional", etiqueta: "Tarjeta profesional", requerido: true, mono: true, ayuda: "Ejemplo: TP-10234" },
-            { nombre: "telefono", etiqueta: "Teléfono", tipo: "tel", requerido: true, mono: true },
-            { nombre: "correo", etiqueta: "Correo", tipo: "email", requerido: true },
+            { nombre: "telefono", etiqueta: "Teléfono", tipo: "tel", requerido: true, mono: true, patron: PATRON_TELEFONO, mensajeInvalido: "El teléfono debe tener solo números, entre 7 y 15 dígitos" },
+            { nombre: "correo", etiqueta: "Correo", tipo: "email", requerido: true, patron: PATRON_CORREO, mensajeInvalido: CORREO_INVALIDO },
         ],
         columnas: () => [
             { titulo: "Nombre", valor: (f) => h("strong", {}, `${texto(f.nombres)} ${texto(f.apellidos)}`) },
@@ -114,9 +114,9 @@ const ENTIDADES = [
             { nombre: "nombres", etiqueta: "Nombres", requerido: true },
             { nombre: "apellidos", etiqueta: "Apellidos", requerido: true },
             { nombre: "documento", etiqueta: "Documento", requerido: true, mono: true },
-            { nombre: "fechaNacimiento", etiqueta: "Fecha de nacimiento", tipo: "date", requerido: true, ayuda: "Debe ser mayor de 18 años." },
-            { nombre: "telefono", etiqueta: "Teléfono", tipo: "tel", requerido: true, mono: true },
-            { nombre: "correo", etiqueta: "Correo", tipo: "email", requerido: true },
+            { nombre: "fechaNacimiento", etiqueta: "Fecha de nacimiento", tipo: "date", requerido: true, ayuda: "Debe ser mayor de 18 años.", max: haceAnios(18), mensajeInvalido: "El adoptante debe ser mayor de 18 años: revisa la fecha de nacimiento" },
+            { nombre: "telefono", etiqueta: "Teléfono", tipo: "tel", requerido: true, mono: true, patron: PATRON_TELEFONO, mensajeInvalido: "El teléfono debe tener solo números, entre 7 y 15 dígitos" },
+            { nombre: "correo", etiqueta: "Correo", tipo: "email", requerido: true, patron: PATRON_CORREO, mensajeInvalido: CORREO_INVALIDO },
             { nombre: "direccion", etiqueta: "Dirección", requerido: true },
             { nombre: "ciudad", etiqueta: "Ciudad", requerido: true },
             { nombre: "tipoVivienda", etiqueta: "Tipo de vivienda", tipo: "select", requerido: true, opciones: opciones(["Casa", "Apartamento", "Finca", "Otro"]) },

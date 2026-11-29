@@ -5,7 +5,7 @@
  */
 import { iniciarSesion, registrarAdoptante } from "../api.js";
 import { ir, parametroConsulta } from "../enrutador.js";
-import { alerta, aviso, enlace, formulario, h } from "../ui.js";
+import { alerta, aviso, enlace, formulario, h, haceAnios, PATRON_TELEFONO, PATRON_CORREO, PATRON_CLAVE, CORREO_INVALIDO } from "../ui.js";
 const CLAVE_PRUEBA = "Huellitas2026*";
 const CUENTAS_PRUEBA = [
     { correo: "laura.martinez@gmail.com", nombre: "Laura Martínez", rol: "Adoptante" },
@@ -63,9 +63,9 @@ export function vistaRegistro() {
         { nombre: "nombres", etiqueta: "Nombres", requerido: true, autocompletar: "given-name" },
         { nombre: "apellidos", etiqueta: "Apellidos", requerido: true, autocompletar: "family-name" },
         { nombre: "documento", etiqueta: "Número de documento", requerido: true, mono: true },
-        { nombre: "fechaNacimiento", etiqueta: "Fecha de nacimiento", tipo: "date", requerido: true, ayuda: "Debes ser mayor de 18 años para adoptar." },
-        { nombre: "telefono", etiqueta: "Teléfono", tipo: "tel", requerido: true, mono: true, ayuda: "Solo números, de 7 a 15 dígitos.", autocompletar: "tel" },
-        { nombre: "correo", etiqueta: "Correo", tipo: "email", requerido: true, autocompletar: "email" },
+        { nombre: "fechaNacimiento", etiqueta: "Fecha de nacimiento", tipo: "date", requerido: true, ayuda: "Debes ser mayor de 18 años para adoptar.", max: haceAnios(18), mensajeInvalido: "Debes ser mayor de 18 años: revisa la fecha de nacimiento" },
+        { nombre: "telefono", etiqueta: "Teléfono", tipo: "tel", requerido: true, mono: true, ayuda: "Solo números, de 7 a 15 dígitos.", autocompletar: "tel", patron: PATRON_TELEFONO, mensajeInvalido: "El teléfono debe tener solo números, entre 7 y 15 dígitos" },
+        { nombre: "correo", etiqueta: "Correo", tipo: "email", requerido: true, autocompletar: "email", patron: PATRON_CORREO, mensajeInvalido: CORREO_INVALIDO },
         { nombre: "direccion", etiqueta: "Dirección", requerido: true, ayuda: "Donde viviría el animal.", autocompletar: "street-address" },
         { nombre: "ciudad", etiqueta: "Ciudad", requerido: true, autocompletar: "address-level2" },
         {
@@ -75,7 +75,7 @@ export function vistaRegistro() {
             requerido: true,
             opciones: ["Casa", "Apartamento", "Finca", "Otro"].map((v) => ({ valor: v, etiqueta: v })),
         },
-        { nombre: "password", etiqueta: "Contraseña", tipo: "password", requerido: true, ayuda: "Mínimo 8 caracteres.", autocompletar: "new-password" },
+        { nombre: "password", etiqueta: "Contraseña", tipo: "password", requerido: true, ayuda: "Mínimo 8 caracteres.", patron: PATRON_CLAVE, mensajeInvalido: "La contraseña debe tener al menos 8 caracteres", autocompletar: "new-password" },
     ], {}, {
         textoEnviar: "Crear cuenta",
         textoEnviando: "Creando cuenta…",

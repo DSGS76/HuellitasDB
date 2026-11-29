@@ -18,18 +18,18 @@ interface Reporte {
 }
 
 const REPORTES: Reporte[] = [
-  { ruta: "reportes/especies", titulo: "Animales por especie", pregunta: "Total, disponibles, adoptados y promedio de días en el refugio por especie (vista v_reporte_especie).", clinico: false },
+  { ruta: "reportes/especies", titulo: "Animales por especie", pregunta: "Total, disponibles, adoptados y promedio de días en el refugio por especie.", clinico: false },
   { ruta: "reportes/adopciones-mensuales", titulo: "Adopciones por mes", pregunta: "Adopciones aprobadas en cada mes, por especie.", clinico: false, parametro: { nombre: "anio", etiqueta: "Año", tipo: "number", inicial: "" } },
   { ruta: "reportes/tiempo-promedio-adopcion", titulo: "Tiempo hasta la adopción", pregunta: "Días promedio entre el ingreso al refugio y la adopción, por especie.", clinico: false },
   { ruta: "reportes/porcentaje-solicitudes-por-estado", titulo: "Solicitudes por estado", pregunta: "Qué porcentaje de las solicitudes terminó en cada estado.", clinico: false },
   { ruta: "reportes/adoptantes-multiples-solicitudes", titulo: "Adoptantes con varias solicitudes", pregunta: "Quiénes han presentado más de una solicitud y cuántas les aprobaron.", clinico: false },
   { ruta: "reportes/animales-mas-de-180-dias", titulo: "Más de 180 días en el refugio", pregunta: "Animales que llevan más de seis meses sin ser adoptados.", clinico: false },
-  { ruta: "adoptantes/por-especie-solicitada", titulo: "Adoptantes por especie solicitada", pregunta: "Quiénes han solicitado animales de una especie (subconsulta con IN).", clinico: false, soloCoordinador: true, parametro: { nombre: "especie", etiqueta: "Especie", tipo: "text", inicial: "Perro" } },
+  { ruta: "adoptantes/por-especie-solicitada", titulo: "Adoptantes por especie solicitada", pregunta: "Quiénes han solicitado animales de una especie.", clinico: false, soloCoordinador: true, parametro: { nombre: "especie", etiqueta: "Especie", tipo: "text", inicial: "Perro" } },
   { ruta: "reportes/proximas-dosis", titulo: "Próximas dosis", pregunta: "Animales con una dosis que vence en los próximos días.", clinico: true, parametro: { nombre: "dias", etiqueta: "Días", tipo: "number", inicial: "15" } },
   { ruta: "reportes/tratamientos-activos", titulo: "Tratamientos activos", pregunta: "Animales en tratamiento, con su diagnóstico y veterinario.", clinico: true },
   { ruta: "reportes/vacunas-por-veterinario", titulo: "Vacunas por veterinario", pregunta: "Vacunas aplicadas por cada veterinario en el último semestre.", clinico: true },
-  { ruta: "reportes/animales-sin-vacunas", titulo: "Disponibles sin vacunas", pregunta: "Animales disponibles que no han recibido ninguna vacuna (subconsulta NOT EXISTS).", clinico: true },
-  { ruta: "reportes/vacunas-sin-aplicar", titulo: "Vacunas nunca aplicadas", pregunta: "Vacunas del catálogo que no se han usado (subconsulta NOT IN).", clinico: true },
+  { ruta: "reportes/animales-sin-vacunas", titulo: "Disponibles sin vacunas", pregunta: "Animales disponibles que no han recibido ninguna vacuna.", clinico: true },
+  { ruta: "reportes/vacunas-sin-aplicar", titulo: "Vacunas nunca aplicadas", pregunta: "Vacunas del catálogo que no se han usado.", clinico: true },
 ];
 
 /** Nombres legibles para las columnas que devuelve la API. */
@@ -83,7 +83,7 @@ export async function vistaReportes(): Promise<Node> {
   return h(
     "section",
     { class: "vista" },
-    encabezado("Reportes", rol === "ROLE_VETERINARIO" ? "Reportes clínicos del refugio." : "Preguntas de negocio que responde la base de datos."),
+    encabezado("Reportes", rol === "ROLE_VETERINARIO" ? "Reportes clínicos del refugio." : "Cifras del refugio sobre animales, adopciones y solicitudes."),
     h("div", { class: "reportes" }, lista, detalle),
   );
 }
@@ -124,7 +124,6 @@ async function abrir(r: Reporte, destino: HTMLElement): Promise<void> {
   destino.replaceChildren(
     h("h2", {}, r.titulo),
     h("p", { class: "reporte-pregunta" }, r.pregunta),
-    h("p", { class: "reporte-ruta dato-mono" }, `GET /api/${r.ruta}`),
     control ?? "",
     resultado,
   );

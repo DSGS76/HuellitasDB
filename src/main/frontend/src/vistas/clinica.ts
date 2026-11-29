@@ -166,7 +166,7 @@ async function registrarVacuna(a: Animal, nombreEspecie: string): Promise<void> 
               opciones: vacunas.map((v) => ({ valor: String(v.idVacuna), etiqueta: `${v.nombre} (previene ${v.enfermedadPreviene.toLowerCase()})` })),
               ayuda: `Solo se listan las vacunas para ${nombreEspecie.toLowerCase()}.`,
             },
-            { nombre: "fechaAplicacion", etiqueta: "Fecha de aplicación", tipo: "date", requerido: true },
+            { nombre: "fechaAplicacion", etiqueta: "Fecha de aplicación", tipo: "date", requerido: true, max: hoy(), mensajeInvalido: "La fecha de aplicación no puede ser futura" },
             { nombre: "numeroDosis", etiqueta: "Número de dosis", tipo: "number", requerido: true, min: 1 },
             { nombre: "fechaProximaDosis", etiqueta: "Próxima dosis", tipo: "date", ayuda: "Debe ser posterior a la aplicación." },
           ],
